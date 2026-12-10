@@ -1,0 +1,43 @@
+@import "tailwindcss";
+
+/* FeedBack design tokens: one place for colours, font and radii */
+@theme {
+  --font-sans: "Heebo", system-ui, sans-serif;
+  --color-ink: #111827;
+  --color-sub: #64748b;
+  --color-line: #e8eaf2;
+  --color-soft: #f6f5fb;
+  --color-track: #eeedf5;
+  --color-coral: #f25c6e;
+  --color-mag: #c64bf0;
+  --color-ind: #5b4be0;
+  --color-ok: #10b981;
+  --color-warn: #f59e0b;
+  --color-risk: #ef4444;
+}
+
+@layer base {
+  /* let grid and flex children shrink, so charts never push the page wider than the screen */
+  * { min-width: 0; }
+  body { @apply bg-white text-ink font-sans antialiased; }
+  :focus-visible { outline: 2px solid var(--color-mag); outline-offset: 2px; }
+}
+
+@layer components {
+  .bg-grad { background-image: linear-gradient(90deg, #f25c6e, #c64bf0 55%, #5b4be0); }
+  .text-grad {
+    background-image: linear-gradient(90deg, #f25c6e, #c64bf0 55%, #5b4be0);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .card {
+    @apply bg-white border border-line rounded-[20px] p-4 sm:p-6;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, .04), 0 12px 32px rgba(91, 75, 224, .07);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+
+/* Recharts: no browser focus box around chart pieces after a click */
+.recharts-wrapper svg:focus, .recharts-wrapper .recharts-sector:focus, .recharts-surface:focus { outline: none; }

@@ -1,0 +1,206 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useReport } from '../api/useReport'
+import { Button, CardTitle, Header, Kicker, Lead, Page, Title } from '../components/ui'
+import Gauge from '../components/charts/Gauge'
+import Ring from '../components/charts/Ring'
+import TopicDonut from '../components/charts/TopicDonut'
+import TrafficBar from '../components/charts/TrafficBar'
+import SearchBubbles from '../components/charts/SearchBubbles'
+import RiskMeter from '../components/charts/RiskMeter'
+import MinutesPerDay from '../components/charts/MinutesPerDay'
+import ViewingClock from '../components/charts/ViewingClock'
+import TopicRow from '../components/TopicRow'
+import RiskCard from '../components/RiskCard'
+import { APPS, LEVEL_ORDER, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
+
+const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
+
+function Section({ kicker, title, lead, children, as = 'h2' }) {
+  return (
+    <section className="pt-8">
+      <Page wide>
+        {kicker && <Kicker>{kicker}</Kicker>}
+        {title && <Title as={as}>{title}</Title>}
+        {lead && <Lead>{lead}</Lead>}
+        {children}
+      </Page>
+    </section>
+  )
+}
+
+// true on screens wide enough for two topic columns
+function useWide(query = '(min-width: 768px)') {
+  const [wide, setWide] = useState(() => matchMedia(query).matches)
+  useEffect(() => {
+    const m = matchMedia(query)
+    const on = () => setWide(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [query])
+  return wide
+}
+
+export default function Report({ isSample, onNew }) {
+  const { data: r, isLoading, isError, refetch } = useReport()
+  const [opened, setOpened] = useState(null) // names of open topics; null = the default (first risky topic open)
+  const wide = useWide()
+  const topics = useMemo(() => colorTopics(r?.topics), [r])
+  const sorted = useMemo(() => [...topics].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.percent - a.percent), [topics])
+  const firstRisky = sorted.find((t) => t.level === 'red')?.name
+  const split = useMemo(() => levelSplit(topics), [topics])
+  // Clicking a slice or a legend line opens that topic and closes every other one.
+  // Stable function, so the donut card never re-renders when it is clicked.
+  const pickTopic = useCallback((i) => {
+    const name = topics[i]?.name
+    if (!name) return
+    setOpened(new Set([name]))
+    document.getElementById(`topic-${name}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+  }, [topics])
+
+  if (isLoading) return <><Header /><p className="py-16 text-center text-sub">טוען את הדוח…</p></>
+  if (isError || !r) return (
+    <><Header /><div className="py-16 text-center"><p className="mb-3">לא הצלחנו לטעון את הדוח.</p>
+      <button type="button" className="font-bold text-ind underline" onClick={() => refetch()}>לנסות שוב</button></div></>
+  )
+
+  const w = words(r.child)
+  const st = r.stats || {}
+  const limit = r.settings?.screenTimeLimitMin ?? null
+  const hours = (st.minutes || 0) / 60
+  const goal = limit ? (limit * 7) / 60 : null
+  const suspicious = (r.alerts || []).filter((a) => a.type === 'message' && a.level === 'red').length
+  const [sw, sc] = scoreWord(r.safetyScore ?? 0)
+  const maxPct = Math.max(1, ...topics.map((t) => t.percent))
+  const risks = [...(r.alerts || [])].filter((a) => a.level !== 'green')
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 3)
+
+  const stats = [
+    { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : 'בשבוע', share: goal ? hours / goal : hours / 14, color: goal && hours > goal ? '#ef4444' : '#8b5cf6' },
+    { v: `${split.green + split.yellow}%`, k: 'תוכן תקין', sub: 'טוב + לשים לב', share: (split.green + split.yellow) / 100, color: '#10b981' },
+    { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#8b5cf6' },
+    { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
+  ]
+
+  const openSet = opened ?? new Set(firstRisky ? [firstRisky] : [])
+  const setOpen = (name, on) => {
+    const next = new Set(openSet)
+    if (on) next.add(name)
+    else next.delete(name)
+    setOpened(next)
+  }
+  // Two independent columns on wide screens, so opening a topic never moves the other column
+  const row = (t) => (
+    <TopicRow key={t.name} topic={t} max={maxPct} open={openSet.has(t.name)} onToggle={(o) => o !== openSet.has(t.name) && setOpen(t.name, o)} />
+  )
+  const columns = wide ? [sorted.filter((_, i) => i % 2 === 0), sorted.filter((_, i) => i % 2 === 1)] : [sorted]
+
+  return (
+    <>
+      <Header>
+        <b className="block text-[15px] text-ink">{r.child?.name}{r.child?.age ? `, ${w.kid} ${r.child.age}` : ''}</b>
+        <span className="hidden sm:inline">
+          {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
+        </span>
+      </Header>
+
+      <main>
+        {/* 1. the week at a glance */}
+        <Section>
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="card flex flex-col items-center bg-gradient-to-b from-[#fbf7ff] to-white to-60% text-center lg:col-span-4">
+              <CardTitle title="ציון בטיחות השבוע" />
+              <Gauge value={r.safetyScore ?? 0} />
+              <div className="mt-1 text-xl font-black" style={{ color: sc }}>{sw}</div>
+              <p className="mt-1 text-[15px] text-slate-600">{r.summary}</p>
+            </div>
+            <div className="card lg:col-span-8">
+              <CardTitle title="השבוע במספרים" sub="כל עיגול מראה כמה מתוך היעד או מתוך כל הצפייה" />
+              <div className="grid grid-cols-2 gap-x-4 gap-y-5 pt-2">
+                {stats.map((s) => (
+                  <div key={s.k} className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
+                    <Ring share={s.share} color={s.color} size={80} />
+                    <div>
+                      <b className="block text-[26px] font-black leading-tight tabular-nums">{s.v}</b>
+                      <div className="font-medium">{s.k}</div>
+                      <div className="text-[13px] text-sub">{s.sub}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </Section>
+
+        {/* 2. content: the main part */}
+        <Section kicker="התוכן שנצפה השבוע" title={`במה ${r.child?.name || 'הילד'} ${w.watched} השבוע`} as="h1"
+          lead={`${(st.videos || 0).toLocaleString('en-US')} סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.`}>
+          <div className="grid gap-4 lg:grid-cols-12">
+            <div className="card lg:col-span-7">
+              <CardTitle title="חלוקה לפי נושאים" sub="טבעת פנימית: נושא · טבעת חיצונית: רמזור" />
+              <div className="grid items-center gap-5 sm:grid-cols-2">
+                <TopicDonut topics={topics} videos={st.videos} onPick={pickTopic} />
+                <ul className="grid gap-2.5 text-[15px]">
+                  {topics.map((t, i) => (
+                    <li key={t.name}>
+                      <button type="button" onClick={() => pickTopic(i)} className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 text-start">
+                        <i className="size-3 rounded" style={{ background: t.color }} />
+                        <span>{t.name}{t.level === 'red' && <span className="ms-1 text-xs font-extrabold text-risk">● מסוכן</span>}</span>
+                        <span className="font-extrabold tabular-nums">{t.percent}%</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <div className="mt-5"><TrafficBar split={split} /></div>
+            </div>
+            <div className="card lg:col-span-5">
+              <CardTitle title={w.searched} sub="בועה גדולה = חיפוש שחזר יותר פעמים · אדום = מסוכן" />
+              <SearchBubbles searches={r.searches} />
+            </div>
+            <div className="grid items-start gap-2.5 md:grid-cols-2 lg:col-span-12">
+              {columns.map((col, i) => <div key={i} className="flex flex-col gap-2.5">{col.map(row)}</div>)}
+            </div>
+          </div>
+        </Section>
+
+        {/* 3. risk */}
+        <Section kicker="מסוכנות" title="מה כדאי לבדוק השבוע" lead="הדברים שה-AI סימן, מהדחוף ביותר.">
+          {risks.length ? (
+            <div className="grid gap-3.5 lg:grid-cols-3">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
+          ) : <p className="text-sub">לא נמצא משהו מדאיג השבוע.</p>}
+          <div className="card mt-4">
+            <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />
+            <RiskMeter areas={r.areas} />
+          </div>
+        </Section>
+
+        {/* 4. when */}
+        <Section kicker={`מתי ${w.watched}`} title="שעות וימים">
+          <div className="mt-3 grid gap-4 lg:grid-cols-12">
+            <div className="card lg:col-span-5">
+              <CardTitle title="שעון הצפייה" sub="טבעת לכל יום, קשת לכל שעה · אדום: לילה" />
+              <ViewingClock hours={st.hours} />
+            </div>
+            <div className="card lg:col-span-7">
+              <CardTitle title="דקות צפייה לפי יום"
+                sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : 'דקות צפייה בכל יום בשבוע'} />
+              <MinutesPerDay minutesPerDay={st.minutesPerDay} limit={limit} />
+            </div>
+          </div>
+        </Section>
+      </main>
+
+      <footer className="mt-12 border-t border-line">
+        <Page wide>
+          <div className="flex flex-col items-center gap-3 py-10 text-center">
+            <h2 className="text-[clamp(20px,2.4vw,26px)] font-extrabold">רוצים לבדוק שבוע נוסף?</h2>
+            <p className="text-sub">מעלים קובץ חדש ומקבלים דוח מעודכן.</p>
+            <Button onClick={onNew} className="w-full sm:w-auto">דוח חדש ←</Button>
+            <img src="/logo.png" alt="FeedBack" className="mt-6 h-7 w-auto" />
+          </div>
+        </Page>
+      </footer>
+    </>
+  )
+}
+
