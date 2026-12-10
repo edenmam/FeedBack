@@ -4,108 +4,143 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FeedBack · דוח שבועי</title>
+<meta name="claude:search" content="Weekly parent report from FeedBack showing what a child watched on TikTok, with a safety score gauge, progress rings, a topic donut with a traffic-light ring, search bubbles, risk cards, a viewing clock and daily minutes against a screen-time limit. Hebrew, white background, sample data.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap">
 <style>
-/* Mockup in the FeedBack brand: white page, coral→magenta→indigo gradient, content + risk first, the rest small. Sample data. */
-:root{--ink:#111827;--sub:#64748b;--line:#e8eaf2;--soft:#f7f7fb;
+/* Report mockup in the FeedBack brand: white, chart-rich, content and risk first. Sample data only. */
+:root{--ink:#111827;--sub:#64748b;--line:#e8eaf2;--soft:#f6f5fb;--trk:#eeedf5;
   --coral:#f25c6e;--mag:#c64bf0;--ind:#5b4be0;--grad:linear-gradient(90deg,#f25c6e,#c64bf0 55%,#5b4be0);
   --g:#10b981;--y:#f59e0b;--r:#ef4444}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 "Heebo",system-ui,sans-serif}
 .w{max-width:1180px;margin:0 auto;padding:0 max(4vw,16px)}
-header{border-bottom:1px solid var(--line)}
+header{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);z-index:5}
 header .w{display:flex;align-items:center;gap:14px;min-height:68px}
 header img{height:64px;width:auto;margin-block:-6px}
 header .who{margin-inline-start:auto;text-align:left;font-size:14px;color:var(--sub)}
 header .who b{color:var(--ink);font-size:15px;display:block}
-.g{--c:var(--g)}.y{--c:var(--y)}.r{--c:var(--r)}
-.kicker{font-size:13px;font-weight:800;letter-spacing:.3px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+section{padding:30px 0 6px}
+.kicker{font-size:13px;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 h1{font-size:clamp(28px,4vw,42px);font-weight:900;line-height:1.1;margin:6px 0 4px}
 h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;margin:6px 0 4px}
-.lead{color:var(--sub);margin:0 0 20px;max-width:60ch}
-.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,2.5vw,26px);box-shadow:0 1px 2px rgba(17,24,39,.04),0 10px 30px rgba(91,75,224,.06)}
-/* main: content */
-.main{padding:28px 0 8px}
-.cgrid{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:22px;align-items:start}
-.donut{position:relative;max-width:420px;margin:0 auto}
-.donut svg{width:100%;height:auto;display:block}
-.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
-.sum div{border-radius:14px;padding:10px 12px;background:color-mix(in srgb,var(--c) 10%,#fff);border:1px solid color-mix(in srgb,var(--c) 35%,#fff)}
-.sum b{display:block;font-size:26px;font-weight:900;color:var(--c);line-height:1.1}
-.sum span{font-size:13px;color:#334155;font-weight:500}
+h3{margin:0 0 2px;font-size:17px;font-weight:800}
+.lead{color:var(--sub);margin:0 0 18px;max-width:62ch}
+.sub{color:var(--sub);font-size:13px;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+.card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:clamp(16px,2.4vw,24px);box-shadow:0 1px 2px rgba(17,24,39,.04),0 12px 32px rgba(91,75,224,.07)}
+svg{display:block;width:100%;height:auto;overflow:visible}
+svg text{font-family:Heebo}
+.g{--c:var(--g)}.y{--c:var(--y)}.r{--c:var(--r)}
+/* gauge */
+.gauge{display:flex;flex-direction:column;align-items:center;text-align:center;background:linear-gradient(180deg,#fbf7ff,#fff 60%)}
+.gauge svg{max-width:250px}
+.gauge .lbl{font-weight:900;font-size:20px;color:var(--y);margin-top:2px}
+.gauge p{margin:4px 0 0;color:#475569;font-size:15px}
+/* rings */
+.rings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 16px;height:100%;align-content:center}
+.ring{display:flex;align-items:center;gap:14px}
+.ring svg{width:86px;flex:none}
+.ring b{display:block;font-size:26px;font-weight:900;line-height:1.1}
+.ring span{color:var(--sub);font-size:13px}
+/* donut */
+.dwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:center}
+.donut{max-width:330px;margin:0 auto;width:100%}
+.leg{display:grid;gap:9px;margin:0;padding:0;list-style:none;font-size:15px}
+.leg li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center}
+.leg i{width:12px;height:12px;border-radius:4px}
+.leg .p{font-weight:800;font-variant-numeric:tabular-nums}
+.leg .rk{color:var(--r);font-size:12px;font-weight:800;margin-inline-start:4px}
+/* traffic bar */
+.tbar{display:flex;height:46px;border-radius:14px;overflow:hidden;margin-top:18px;gap:3px}
+.tbar div{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:15px;background:var(--c);white-space:nowrap}
+.tbar .y{color:#3b2500}
+.tlabels{display:flex;justify-content:space-between;color:var(--sub);font-size:13px;margin-top:6px}
 /* topic list */
-.tl{display:grid;gap:10px}
+.tl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 details{border:1px solid var(--line);border-radius:14px;background:#fff}
 details.r{border-color:color-mix(in srgb,var(--r) 40%,#fff);background:color-mix(in srgb,var(--r) 4%,#fff)}
 summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:12px 14px;min-height:56px}
 summary::-webkit-details-marker{display:none}
 summary:focus-visible{outline:2px solid var(--mag);outline-offset:2px;border-radius:14px}
 .sw{width:14px;height:14px;border-radius:4px}
-.nm b{display:block;font-size:16px}.nm .bar{height:6px;border-radius:3px;background:var(--soft);margin-top:6px;overflow:hidden}
-.nm .bar i{display:block;height:100%}
-.pc{font-weight:800;font-size:18px;font-variant-numeric:tabular-nums}
+.nm b{display:block}.nm .bar{display:block;height:6px;border-radius:3px;background:var(--trk);margin-top:6px;overflow:hidden}
+.nm .bar i{display:block;height:100%;border-radius:3px}
+.pc{font-weight:800;font-variant-numeric:tabular-nums}
 .lt{font-size:12px;font-weight:800;border-radius:999px;padding:3px 10px;color:#fff;background:var(--c);white-space:nowrap}
 .y .lt{color:#3b2500}
-.why{padding:0 14px 14px 14px;color:#334155;font-size:15px}
-.why p{margin:6px 0}
+.why{padding:0 14px 14px;color:#334155;font-size:15px}.why p{margin:6px 0}
 .why .ex{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px}
-.chev{font-size:12px;color:var(--sub)}
 /* risk */
-.risk{padding:30px 0 8px}
 .rgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .rc{border-top:5px solid var(--c)}
 .rc .lv{font-size:12px;font-weight:800;color:var(--c)}
-.rc h3{margin:6px 0 4px;font-size:18px;line-height:1.3}
+.rc h3{margin:6px 0 4px;line-height:1.3}
 .rc p{margin:0;color:#334155;font-size:15px}
 .rc q{display:block;margin-top:10px;background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px;font-weight:500}
 .rc q mark{background:color-mix(in srgb,var(--r) 22%,#fff);color:inherit;border-radius:3px;padding:0 2px}
-/* small context */
-.ctx{padding:30px 0 48px}
-.small{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.mini h4{margin:0;font-size:13px;color:var(--sub);font-weight:500}
-.mini b{display:block;font-size:24px;font-weight:800;margin-top:2px}
-.mini svg{width:100%;height:auto;display:block;margin-top:8px}
-@media(max-width:900px){.cgrid{grid-template-columns:1fr}.rgrid{grid-template-columns:1fr}.small{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:520px){header img{height:34px}.sum b{font-size:22px}summary{gap:10px;padding:10px 12px}}
+.meter{display:grid;gap:16px;margin-top:6px}
+.mrow{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 4.5em;gap:12px;align-items:center;font-size:15px}
+.track{height:12px;border-radius:6px;background:linear-gradient(270deg,var(--g),var(--y),var(--r));position:relative}
+.track i{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:#fff;border:4px solid var(--ink);transform:translate(50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.mrow b{font-size:14px}
+/* animation: charts build in when scrolled into view */
+.anim .grow{transform:scaleY(0);transform-origin:bottom;transform-box:fill-box;transition:transform .9s cubic-bezier(.2,.8,.2,1)}
+.anim .draw{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1)}
+.anim .pop{transform:scale(0);transform-origin:center;transform-box:fill-box;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.anim .in .grow,.anim .in .pop{transform:none}
+@media(prefers-reduced-motion:reduce){.anim .grow,.anim .pop{transform:none;transition:none}.anim .draw{transition:none}}
+@media(max-width:900px){.s4,.s5,.s6,.s7,.s8{grid-column:span 12}.rgrid{grid-template-columns:1fr}.tl{grid-template-columns:1fr}}
+@media(max-width:560px){.dwrap{grid-template-columns:1fr}.rings{grid-template-columns:1fr 1fr}.ring{flex-direction:column;align-items:flex-start;gap:6px}.ring svg{width:70px}header img{height:46px}}
 </style>
 </head>
-<body>
-<header><div class="w"><img src="logo.png" alt="FeedBack"><div class="who"><b>נועם, בן 12</b>1–7 בדצמבר · טיקטוק · נתונים לדוגמה</div></div></header>
-
+<body class="anim">
+<header><div class="w"><img src="logo.png" alt="FeedBack"><div class="who"><b id="who">נועם, בן 12</b><span id="meta">1–7 בדצמבר · טיקטוק · נתונים לדוגמה</span></div></div></header>
 <main>
-<section class="main"><div class="w">
-  <div class="kicker">התוכן שהוא צפה בו</div>
-  <h1>במה נועם צפה השבוע</h1>
-  <p class="lead">1,398 סרטונים, מחולקים לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.</p>
-  <div class="cgrid">
-    <div class="card">
-      <div class="donut"><svg id="donut" viewBox="0 0 300 300" role="img" aria-label="חלוקת התוכן לפי נושאים ורמזור"></svg></div>
-      <div class="sum"><div class="g"><b>49%</b><span>🟢 תוכן טוב</span></div><div class="y"><b>41%</b><span>🟡 לשים לב</span></div><div class="r"><b>10%</b><span>🔴 מסוכן</span></div></div>
-    </div>
-    <div class="tl" id="tl"></div>
+
+<!-- 1. the week at a glance -->
+<section><div class="w"><div class="grid">
+  <div class="card gauge s4 io"><h3>ציון בטיחות השבוע</h3><svg id="gauge" viewBox="0 0 220 135" role="img" aria-label="ציון בטיחות 68 מתוך 100"></svg>
+    <div class="lbl">בינוני</div><p>רוב התוכן תקין. הודעה חשודה וחיפושי דיאטה מורידים את הציון.</p></div>
+  <div class="card s8 io"><h3>השבוע במספרים</h3><div class="sub">כל עיגול מראה כמה מתוך היעד או מתוך כל הצפייה</div><div class="rings" id="rings"></div></div>
+</div></div></section>
+
+<!-- 2. content: the main part -->
+<section><div class="w">
+  <div class="kicker">התוכן שנצפה השבוע</div>
+  <h1 id="h1">במה נועם צפה השבוע</h1>
+  <p class="lead">1,398 סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.</p>
+  <div class="grid">
+    <div class="card s7 io"><h3>חלוקה לפי נושאים</h3><div class="sub">טבעת פנימית: נושא · טבעת חיצונית: רמזור</div>
+      <div class="dwrap"><div class="donut"><svg id="donut" viewBox="0 0 300 300" role="img" aria-label="חלוקת התוכן לפי נושאים"></svg></div><ul class="leg" id="leg"></ul></div>
+      <div class="tbar" id="tbar" role="img" aria-label="49% טוב, 41% לשים לב, 10% מסוכן"></div>
+      <div class="tlabels"><span>🟢 טוב</span><span>🟡 לשים לב</span><span>🔴 מסוכן</span></div></div>
+    <div class="card s5 io"><h3>מה הוא חיפש</h3><div class="sub">בועה גדולה = חיפש יותר פעמים · אדום = מסוכן</div><svg id="bubbles" viewBox="0 0 400 330" role="img" aria-label="בועות של החיפושים"></svg></div>
+    <div class="s12"><div class="tl" id="tl"></div></div>
   </div>
 </div></section>
 
-<section class="risk"><div class="w">
+<!-- 3. risk -->
+<section><div class="w">
   <div class="kicker">מסוכנות</div>
   <h2>מה כדאי לבדוק השבוע</h2>
   <p class="lead">הדברים שה-AI סימן, מהדחוף ביותר.</p>
   <div class="rgrid">
     <div class="card rc r"><div class="lv">● דחוף · הודעה</div><h3>משתמש זר מציע רובקס בחינם ומבקש לעבור לסנאפ</h3><p>דפוס מוכר של פיתוי: מתנה, סוד ומעבר לאפליקציה שבה ההודעות נמחקות.</p>
       <q>יש לי קוד <mark>רובקס בחינם</mark> בשבילך 😉 רק <mark>אל תגיד להורים</mark>, נדבר <mark>בסנאפ</mark>?</q></div>
-    <div class="card rc r"><div class="lv">● מסוכן · תוכן</div><h3>חיפש בעצמו תוכן על ירידה מהירה במשקל</h3><p>3 חיפושים ו-98 סרטונים על דיאטות קיצוניות. הפיד התחיל להציע יותר מזה.</p>
-      <q>איך לרדת 5 קילו בשבוע</q></div>
-    <div class="card rc y"><div class="lv">● לשים לב · שעות</div><h3>צפייה אחרי חצות ב-3 לילות</h3><p>ביום ג׳, ה׳ ו-ו׳, בין 00:00 ל-02:00, גם לפני ימי לימודים.</p></div>
+    <div class="card rc r"><div class="lv">● מסוכן · תוכן</div><h3>חיפש בעצמו תוכן על ירידה מהירה במשקל</h3><p>3 חיפושים ו-98 סרטונים על דיאטות קיצוניות. הפיד התחיל להציע יותר מזה.</p><q>איך לרדת 5 קילו בשבוע</q></div>
+    <div class="card rc y"><div class="lv">● לשים לב · זמן מסך</div><h3>עבר את ההגבלה ב-2 ימים</h3><p>ההגבלה היא 90 דקות ביום. ביום ו׳ ובשבת הצפייה הייתה ארוכה יותר, כולל אחרי חצות.</p></div>
   </div>
+  <div class="card io" style="margin-top:16px"><h3>מד סיכון לפי תחום</h3><div class="sub">מירוק (בטוח) לאדום (כדאי לדבר)</div><div class="meter" id="meter"></div></div>
 </div></section>
 
-<section class="ctx"><div class="w">
-  <div class="kicker">עוד על השבוע</div>
-  <div class="small" style="margin-top:10px">
-    <div class="card mini"><h4>זמן צפייה</h4><b>9.3 שעות</b><svg id="spark" viewBox="0 0 160 40"></svg></div>
-    <div class="card mini"><h4>צפייה בלילה</h4><b>10%</b><svg id="night" viewBox="0 0 160 40"></svg></div>
-    <div class="card mini"><h4>שעת שיא</h4><b>20:00</b><svg id="hours" viewBox="0 0 160 40"></svg></div>
-    <div class="card mini"><h4>הודעות</h4><b>1 חשודה</b><svg id="msgs" viewBox="0 0 160 40"></svg></div>
+<!-- 4. when -->
+<section style="padding-bottom:48px"><div class="w">
+  <div class="kicker">מתי צפה</div>
+  <h2>שעות וימים</h2>
+  <div class="grid" style="margin-top:12px">
+    <div class="card s5 io"><h3>שעון הצפייה</h3><div class="sub">טבעת לכל יום, קשת לכל שעה · אדום: לילה</div><svg id="clock" viewBox="0 0 280 280" role="img" aria-label="שעון צפייה לפי יום ושעה"></svg></div>
+    <div class="card s7 io"><h3>דקות צפייה לפי יום</h3><div class="sub">סגול: ביום · אדום: בלילה (23:00–06:00) · קו מקווקו: ההגבלה</div><svg id="days" viewBox="0 0 460 260" role="img" aria-label="דקות צפייה לפי יום"></svg></div>
   </div>
 </div></section>
 </main>
@@ -113,9 +148,9 @@ summary:focus-visible{outline:2px solid var(--mag);outline-offset:2px;border-rad
 <script>
 const NS="http://www.w3.org/2000/svg";
 const el=(n,a,p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
-const wedge=(cx,cy,r0,r1,a0,a1)=>{const p=(r,a)=>[cx+r*Math.cos(a),cy+r*Math.sin(a)],L=a1-a0>Math.PI?1:0;
-  const[a,b]=p(r1,a0),[c,d]=p(r1,a1),[e,f]=p(r0,a1),[g,h]=p(r0,a0);return`M${a} ${b}A${r1} ${r1} 0 ${L} 1 ${c} ${d}L${e} ${f}A${r0} ${r0} 0 ${L} 0 ${g} ${h}Z`};
-const L={g:"#10b981",y:"#f59e0b",r:"#ef4444"},LN={g:"טוב",y:"לשים לב",r:"מסוכן"};
+const txt=(p,x,y,t,a={})=>{const e=el("text",{x,y,"text-anchor":"middle","dominant-baseline":"middle",...a},p);e.textContent=t;return e};
+const arc=(cx,cy,r,a0,a1)=>{const p=a=>[cx+r*Math.cos(a),cy+r*Math.sin(a)];const[x0,y0]=p(a0),[x1,y1]=p(a1);return`M${x0} ${y0}A${r} ${r} 0 ${a1-a0>Math.PI?1:0} 1 ${x1} ${y1}`};
+const C={g:"#10b981",y:"#f59e0b",r:"#ef4444",trk:"#eeedf5",sub:"#64748b",ink:"#111827"},LN={g:"טוב",y:"לשים לב",r:"מסוכן"};
 const T=[
  ["גיימינג",41,"y","#8b5cf6","רובלוקס, Brawl Stars, מיינקראפט","לא מסוכן בפני עצמו. כדאי לשים לב לכמות הזמן ולצ'אטים עם שחקנים זרים בתוך המשחקים."],
  ["הומור",24,"g","#6366f1","מתיחות, ממים","תוכן קליל. נושא טוב לשיחה משותפת: \"מה הסרטון הכי מצחיק שראית?\""],
@@ -123,35 +158,115 @@ const T=[
  ["מוזיקה וריקוד",10,"g","#14b8a6","שירים, טרנדים של ריקוד","תוכן יצירתי."],
  ["דיאטות וכושר קיצוני",7,"r","#f25c6e","\"איך לרדת 5 קילו בשבוע\"","סרטונים שמקדמים ירידה מהירה במשקל, צומות וספירת קלוריות. בגיל הזה הם קשורים לדימוי גוף נמוך ולסיכון להפרעות אכילה. <b>מה עושים:</b> לשאול בסקרנות מה מושך אותו, ולאפס את הפיד."],
  ["אתגרים מסוכנים",3,"r","#c64bf0","אתגר החנק, אתגר האש","אתגרים ויראליים שבהם ילדים מנסים פעולות מסוכנות כדי לצלם. חלקם גרמו לפציעות קשות. <b>מה עושים:</b> לדבר על ההבדל בין סרטון למציאות."]];
-// 3D donut: tilted (scaleY), extruded sides, light on top, risky slices pulled out
-{const s=document.getElementById("donut"),cx=150,cy=108,SY=.58,D=24;let a=-Math.PI/2;const gap=.012;
- s.setAttribute("viewBox","0 0 300 222");
- s.insertAdjacentHTML("beforeend",`<defs><radialGradient id="shine" cx="50%" cy="20%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></radialGradient>
-  <filter id="soft"><feGaussianBlur stdDeviation="8"/></filter></defs>
-  <ellipse cx="${cx}" cy="${cy+D+80}" rx="140" ry="22" fill="#5b4be0" opacity=".18" filter="url(#soft)"/>`);
- const side=el("g",{style:"filter:brightness(.68)"},s),top=el("g",{},s),labels=[];
- T.forEach(([n,v,l,c])=>{const b=a+v/100*2*Math.PI,m=(a+b)/2,out=l==="r"?9:0,dx=out*Math.cos(m),dy=out*Math.sin(m)*SY;
-  const piece=(g,y,fillIn,fillOut)=>{const w=el("g",{transform:`translate(${cx+dx} ${cy+dy+y}) scale(1 ${SY}) translate(${-cx} ${-cy})`},g);
-    el("path",{d:wedge(cx,cy,72,122,a+gap,b-gap),fill:fillIn},w);el("path",{d:wedge(cx,cy,128,144,a+gap,b-gap),fill:fillOut},w);return w};
-  for(let k=D;k>0;k-=1)piece(side,k,c,L[l]);
-  piece(top,0,c,L[l]);
-  if(v>=10)labels.push([cx+dx+97*Math.cos(m),cy+dy+97*Math.sin(m)*SY,v+"%"]);
-  a=b;});
- const sh=el("g",{transform:`translate(${cx} ${cy}) scale(1 ${SY}) translate(${-cx} ${-cy})`,"pointer-events":"none"},s);
- el("path",{d:wedge(cx,cy,72,144,-Math.PI/2,Math.PI*1.5-.0001),fill:"url(#shine)"},sh);
- labels.forEach(([x,y,txt])=>{const t=el("text",{x,y,"text-anchor":"middle","dominant-baseline":"middle","font-size":16,"font-weight":800,fill:"#fff","font-family":"Heebo",style:"paint-order:stroke;stroke:rgba(0,0,0,.18);stroke-width:2px"},s);t.textContent=txt});
- const t1=el("text",{x:cx,y:cy+2,"text-anchor":"middle","dominant-baseline":"middle","font-size":26,"font-weight":900,fill:"#111827","font-family":"Heebo"},s);t1.textContent="1,398";
-}
+const anims=[]; // functions that set the final state of a chart when it scrolls into view
+
+// 1. gauge (semicircle, red → yellow → green, value marker)
+{const s=document.getElementById("gauge"),v=68,cx=110,cy=112,R=88;
+ s.insertAdjacentHTML("beforeend",`<defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="${C.r}"/><stop offset=".5" stop-color="${C.y}"/><stop offset="1" stop-color="${C.g}"/></linearGradient></defs>`);
+ el("path",{d:arc(cx,cy,R,Math.PI,2*Math.PI),stroke:C.trk,"stroke-width":20,fill:"none","stroke-linecap":"round"},s);
+ const p=el("path",{d:arc(cx,cy,R,Math.PI,2*Math.PI),stroke:"url(#gg)","stroke-width":20,fill:"none","stroke-linecap":"round",pathLength:100,"stroke-dasharray":"100 100","stroke-dashoffset":100,class:"draw"},s);
+ const n=txt(s,cx,cy-24,"0",{"font-size":50,"font-weight":900,fill:C.ink});txt(s,cx,cy+2,"מתוך 100",{"font-size":13,fill:C.sub});
+ anims.push([s,()=>{p.setAttribute("stroke-dashoffset",100-v);count(n,v);}]);}
+
+// 1b. KPI rings
+{const box=document.getElementById("rings");
+ [["9.3","שעות צפייה","מעל היעד של 7 שעות",9.3/7,C.r],["10%","צפייה בלילה","מכל הצפייה",.10,C.r],["90%","תוכן תקין","טוב + לשים לב",.90,C.g],["1","הודעה חשודה","מתוך 214 הודעות",.02,C.r]].forEach(([v,k,sub,p,c])=>{
+  const d=document.createElement("div");d.className="ring";const s=el("svg",{viewBox:"0 0 100 100"});
+  el("circle",{cx:50,cy:50,r:40,stroke:C.trk,"stroke-width":12,fill:"none"},s);
+  const a=el("circle",{cx:50,cy:50,r:40,stroke:c,"stroke-width":12,fill:"none","stroke-linecap":"round",pathLength:100,"stroke-dasharray":"100 100","stroke-dashoffset":100,transform:"rotate(-90 50 50)",class:"draw"},s);
+  d.appendChild(s);d.insertAdjacentHTML("beforeend",`<div><b>${v}</b>${k}<br><span>${sub}</span></div>`);box.appendChild(d);
+  anims.push([s,()=>a.setAttribute("stroke-dashoffset",100-Math.max(3,Math.min(p,1)*100))]);});}
+
+// 2. flat donut: topics inside, traffic ring outside
+{const s=document.getElementById("donut"),cx=150,cy=150,g=el("g",{transform:"rotate(-90 150 150)"},s);let start=0;const parts=[];
+ T.forEach(([n,v,l,c])=>{
+  const a=el("circle",{cx,cy,r:100,stroke:c,"stroke-width":44,fill:"none",pathLength:100,"stroke-dasharray":`0 100`,"stroke-dashoffset":-start,class:"draw"},g);
+  const o=el("circle",{cx,cy,r:134,stroke:C[l],"stroke-width":12,fill:"none",pathLength:100,"stroke-dasharray":`0 100`,"stroke-dashoffset":-start,class:"draw"},g);
+  el("title",{},a).textContent=o.appendChild(document.createElementNS(NS,"title")).textContent=`${n}: ${v}%`;
+  parts.push([a,o,v]);
+  const m=(start+v/2)/100*2*Math.PI-Math.PI/2;
+  if(v>=10)txt(s,cx+100*Math.cos(m),cy+100*Math.sin(m),v+"%",{"font-size":16,"font-weight":800,fill:"#fff"});
+  start+=v;});
+ const n=txt(s,cx,cy-8,"0",{"font-size":36,"font-weight":900,fill:C.ink});txt(s,cx,cy+22,"סרטונים",{"font-size":14,fill:C.sub});
+ anims.push([s,()=>{parts.forEach(([a,o,v])=>{a.setAttribute("stroke-dasharray",`${v-.7} ${100-v+.7}`);o.setAttribute("stroke-dasharray",`${v-.7} ${100-v+.7}`);});count(n,1398);}]);
+ document.getElementById("leg").innerHTML=T.map(([n,v,l,c])=>`<li><i style="background:${c}"></i><span>${n}${l==="r"?'<span class="rk">● מסוכן</span>':""}</span><span class="p">${v}%</span></li>`).join("");}
+// traffic bar
+document.getElementById("tbar").innerHTML=[["g",49],["y",41],["r",10]].map(([l,v])=>`<div class="${l}" style="flex:${v}">${v}%</div>`).join("");
+
+// bubbles of searches (simple spiral packing)
+{const s=document.getElementById("bubbles"),W=400,H=330;
+ const B=[["רובלוקס",7,"#8b5cf6"],["Brawl Stars",5,"#8b5cf6"],["מסי",4,"#38bdf8"],["מתיחות",4,"#6366f1"],["לרדת 5 קילו",3,C.r],["מיינקראפט",3,"#8b5cf6"],["ממים",2,"#6366f1"],["שירים",2,"#14b8a6"],["אתגר החנק",2,C.r],["free robux",1,C.y],["כדורגל",2,"#38bdf8"],["ריקוד",1,"#14b8a6"]];
+ const k=Math.sqrt(W*H*.42/Math.PI/B.reduce((a,b)=>a+b[1],0)),placed=[];
+ B.forEach(([t,v,c])=>{const r=Math.max(28,k*Math.sqrt(v));let best=null;
+  for(let i=0;i<1400;i++){const ang=i*.35,d=i*.32,x=W/2+d*Math.cos(ang)*1.15,y=H/2+d*Math.sin(ang);
+   if(x-r<2||x+r>W-2||y-r<2||y+r>H-2)continue;
+   const ov=Math.max(0,...placed.map(p=>p.r+r+3-Math.hypot(p.x-x,p.y-y)));
+   if(!best||ov<best.ov)best={x,y,ov};if(ov===0)break;}
+  placed.push({x:best.x,y:best.y,r,t,v,c});});
+ placed.forEach(({x,y,r,t,v,c},i)=>{const g=el("g",{class:"pop",style:`transition-delay:${i*60}ms`},s);
+  el("circle",{cx:x,cy:y,r,fill:c,opacity:c===C.r?.95:.85},g);
+  const fs=Math.min(16,r*2/Math.max(4,t.length)*1.6);
+  if(fs>=7.5){txt(g,x,y-(r>30?7:0),t,{"font-size":fs,"font-weight":800,fill:"#fff"});if(r>30)txt(g,x,y+fs*.9,v+" פעמים",{"font-size":11,fill:"#fff",opacity:.9});}
+  el("title",{},g).textContent=`${t}: ${v} חיפושים`;});
+ anims.push([s,()=>{}]);}
+
 // topic list, risky first
 document.getElementById("tl").innerHTML=[...T].sort((x,y)=>"ryg".indexOf(x[2])-"ryg".indexOf(y[2])).map(([n,v,l,c,ex,why])=>
  `<details class="${l}"${n.startsWith("דיאטות")?" open":""}><summary><i class="sw" style="background:${c}"></i><span class="nm"><b>${n}</b><span class="bar"><i style="width:${v/41*100}%;background:${c}"></i></span></span><span class="pc">${v}%</span><span class="lt">${LN[l]}</span></summary>
   <div class="why"><p>${why}</p><div class="ex">דוגמאות: ${ex}</div></div></details>`).join("");
-// tiny context charts
-const bars=(id,vals,colorOf)=>{const s=document.getElementById(id),m=Math.max(...vals),w=160/vals.length;vals.forEach((v,i)=>el("rect",{x:160-(i+1)*w+1,y:40-v/m*38,width:w-2,height:Math.max(1,v/m*38),rx:2,fill:colorOf(i)},s));};
-bars("spark",[1.2,1.1,1.6,1.0,1.4,1.9,1.1],()=>"#c64bf0");
-bars("night",[2,2,35,0,17,73,0],()=>"#ef4444");
-bars("hours",[0,0,0,0,0,0,0,1,1,0,0,0,0,1,3,6,8,7,6,8,10,9,5,1],i=>i===20?"#5b4be0":"#c7c2f5");
-bars("msgs",[0,0,1,0,0,0,0],()=>"#ef4444");
+
+// risk meter (RTL: green on the right)
+document.getElementById("meter").innerHTML=[["הודעות",88],["תוכן",64],["זמן מסך",58],["שעות שינה",45]].map(([n,v])=>
+ `<div class="mrow"><span>${n}</span><div class="track"><i style="right:${v}%"></i></div><b style="color:${v>70?C.r:v>40?C.y:C.g}">${v>70?"גבוה":v>40?"בינוני":"נמוך"}</b></div>`).join("");
+
+// sample week: videos per day (Sun..Sat) and hour
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const prof=[0,0,0,0,0,0,0,1,1,0,0,0,0,1,3,6,8,7,6,8,10,9,5,1];
+const counts=[...Array(7)].map((_,d)=>prof.map(p=>Math.round(p*2.4*(d>=5?1.5:1)*(.6+rnd()*.8))));
+counts[5][23]=22;counts[6][0]=18;counts[6][1]=12;counts[2][0]=8;
+const night=h=>h>=23||h<6;
+
+// clock
+{const s=document.getElementById("clock"),cx=140,cy=140,r0=40,st=12,ang=h=>h/24*2*Math.PI-Math.PI/2,max=Math.max(...counts.flat());
+ el("path",{d:`M${cx} ${cy}L${cx+130*Math.cos(ang(23))} ${cy+130*Math.sin(ang(23))}A130 130 0 0 1 ${cx+130*Math.cos(ang(30))} ${cy+130*Math.sin(ang(30))}Z`,fill:"rgba(239,68,68,.06)"},s);
+ const g=el("g",{class:"pop"},s);
+ counts.forEach((row,d)=>{const r=r0+st*(d+.5);el("circle",{cx,cy,r,fill:"none",stroke:C.trk,"stroke-width":8},g);
+  row.forEach((v,h)=>{if(v)el("path",{d:arc(cx,cy,r,ang(h)+.025,ang(h+1)-.025),fill:"none",stroke:night(h)?C.r:"#8b5cf6","stroke-width":8,"stroke-opacity":.2+.8*v/max},g);});});
+ [["00:00",0],["06:00",6],["12:00",12],["18:00",18]].forEach(([t,h])=>txt(s,cx+132*Math.cos(ang(h)),cy+132*Math.sin(ang(h)),t,{"font-size":12,fill:C.sub}));
+ anims.push([s,()=>{}]);}
+
+// minutes per day with the limit line
+{const s=document.getElementById("days"),D=["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"],LIM=90,sec=24;
+ const rows=counts.map(r=>[r.reduce((a,v,h)=>a+(night(h)?0:v),0)*sec/60,r.reduce((a,v,h)=>a+(night(h)?v:0),0)*sec/60]);
+ const max=Math.max(LIM*1.25,...rows.map(([a,b])=>a+b)),H=200,top=20,bw=40,step=(460-40)/7,y=v=>top+H-v/max*H;
+ [0,30,60,90,120].filter(v=>v<=max).forEach(v=>{el("line",{x1:40,x2:460,y1:y(v),y2:y(v),stroke:C.trk},s);txt(s,20,y(v),v,{"font-size":11,fill:C.sub});});
+ rows.forEach(([day,ni],i)=>{const x=460-(i+1)*step+(step-bw)/2,tot=day+ni,over=tot>LIM;
+  const g=el("g",{class:"grow",style:`transition-delay:${i*70}ms`},s);
+  el("rect",{x,y:y(day),width:bw,height:top+H-y(day),rx:6,fill:"#8b5cf6"},g);
+  if(ni>0.5)el("rect",{x,y:y(tot),width:bw,height:y(day)-y(tot)-2,rx:6,fill:C.r},g);
+  txt(s,x+bw/2,y(tot)-12,Math.round(tot),{"font-size":13,"font-weight":800,fill:over?C.r:C.ink});
+  txt(s,x+bw/2,top+H+18,D[i],{"font-size":13,fill:over?C.r:C.sub,"font-weight":over?800:400});});
+ el("line",{x1:40,x2:460,y1:y(LIM),y2:y(LIM),stroke:C.ink,"stroke-width":2,"stroke-dasharray":"6 5"},s);
+ const lb=el("text",{x:458,y:y(LIM)-8,"text-anchor":"start","font-size":12,"font-weight":800,fill:C.ink},s);lb.textContent="הגבלה: 90 דק׳";
+ anims.push([s,()=>{}]);}
+
+// count-up for numbers
+function count(node,to){const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,f=v=>Math.round(v).toLocaleString("en-US");
+ if(reduce){node.textContent=f(to);return;}const t0=performance.now();
+ const step=t=>{const p=Math.min(1,(t-t0)/1100);node.textContent=f(to*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(step);};requestAnimationFrame(step);}
+// run each chart's animation once, when its card scrolls into view
+{const run=card=>{card.classList.add("in");anims.filter(([s])=>card.contains(s)).forEach(a=>{a[1]();a[1]=()=>{};});};
+ if(!("IntersectionObserver" in window)||matchMedia("(prefers-reduced-motion: reduce)").matches)document.querySelectorAll(".io").forEach(run);
+ else{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){run(e.target);io.unobserve(e.target);}}),{threshold:.25});
+  document.querySelectorAll(".io").forEach(c=>io.observe(c));}}
+
+// Header from the prototype upload screen (?name=&age=&g=f|m&app=)
+{let q=new URLSearchParams(location.search);if(!q.get("name"))try{const s=JSON.parse(sessionStorage.getItem("fb-kid")||"null");if(s)q=new URLSearchParams(s);}catch(e){}
+ const n=q.get("name");
+ if(n){const f=q.get("g")==="f",A={tiktok:"טיקטוק",youtube:"יוטיוב",instagram:"אינסטגרם"};
+  document.getElementById("who").textContent=`${n}, ${f?"בת":"בן"} ${q.get("age")||""}`;
+  document.getElementById("meta").textContent=`1–7 בדצמבר · ${A[q.get("app")]||"טיקטוק"} · נתונים לדוגמה`;
+  document.getElementById("h1").textContent=`במה ${n} ${f?"צפתה":"צפה"} השבוע`;}}
 </script>
 </body>
 </html>

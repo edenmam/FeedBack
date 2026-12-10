@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FeedBack · אב טיפוס</title>
+<meta name="claude:search" content="Clickable prototype of FeedBack, a weekly report for parents built from a child's TikTok, YouTube or Instagram data export. A parent picks an app, follows a step-by-step guide to download the data, uploads the file and sees a chart-rich report. White Hebrew right-to-left design with a coral to indigo gradient.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap">
+<style>
+/* Clickable prototype: guide → upload → analyzing → report (mock-feedback.html). No real parsing here. */
+:root{--ink:#111827;--sub:#64748b;--line:#e8eaf2;--soft:#f7f7fb;--coral:#f25c6e;--mag:#c64bf0;--ind:#5b4be0;
+  --grad:linear-gradient(90deg,#f25c6e,#c64bf0 55%,#5b4be0);--g:#10b981}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 "Heebo",system-ui,sans-serif}
+.w{max-width:1080px;margin:0 auto;padding:0 max(4vw,16px)}
+header{border-bottom:1px solid var(--line)}
+header .w{display:flex;align-items:center;min-height:68px}
+header img{height:64px;margin-block:-6px}
+.screen{display:none;padding:34px 0 56px}.screen.on{display:block}
+.kicker{font-size:13px;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1{font-size:clamp(28px,4.4vw,46px);font-weight:900;line-height:1.12;margin:6px 0 8px}
+h2{font-size:clamp(20px,2.4vw,26px);font-weight:800;margin:0 0 4px}
+.lead{color:var(--sub);margin:0 0 24px;max-width:58ch;font-size:17px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 26px;border-radius:999px;border:0;font:800 17px Heebo;color:#fff;background:var(--grad);cursor:pointer;text-decoration:none;box-shadow:0 8px 24px rgba(198,75,240,.25)}
+.btn.ghost{background:#fff;color:var(--ind);border:2px solid #dcd7fb;box-shadow:none}
+.btn:focus-visible,.app:focus-visible,.drop:focus-within{outline:3px solid var(--mag);outline-offset:3px}
+/* how it works strip */
+.how{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 30px}
+.how div{background:var(--soft);border-radius:16px;padding:14px 16px;display:flex;gap:12px;align-items:center;font-weight:500}
+.how b{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;background:var(--grad);font-weight:800}
+/* app picker */
+.apps{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 18px}
+.app{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 18px;border-radius:14px;border:2px solid var(--line);background:#fff;font:700 16px Heebo;cursor:pointer;color:var(--ink)}
+.app i{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff;font-style:normal;font-size:14px;font-weight:900}
+.app[aria-pressed=true]{border-color:var(--mag);background:#fbf5fe}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:14px;list-style:none;padding:0;margin:0 0 18px}
+.steps li{border:1px solid var(--line);border-radius:18px;padding:14px;display:flex;flex-direction:column;gap:12px;box-shadow:0 8px 24px rgba(91,75,224,.05)}
+.steps .t{display:flex;gap:10px;align-items:flex-start;font-weight:700;line-height:1.35}
+.steps .n{flex:none;width:26px;height:26px;border-radius:50%;background:#efeafd;color:var(--ind);display:grid;place-items:center;font-size:14px;font-weight:800}
+.ph{margin-top:auto;align-self:center;width:136px;border-radius:20px;border:6px solid #1f2937;background:#fff;padding:14px 8px 10px;display:grid;gap:5px}
+.ph span{display:block;font-size:10.5px;line-height:1.2;padding:5px 6px;border-radius:6px;background:var(--soft);color:#475569;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ph span.hi{background:var(--grad);color:#fff;font-weight:700;box-shadow:0 0 0 2px #fff,0 0 0 4px #e9d5ff}
+.note{display:flex;gap:10px;align-items:flex-start;background:#fff8eb;border:1px solid #fde3b0;border-radius:14px;padding:12px 14px;margin:0 0 24px;color:#7c4a03;font-size:15px}
+.cta{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+/* upload */
+.up{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:22px;align-items:start}
+.card{border:1px solid var(--line);border-radius:20px;padding:22px;box-shadow:0 10px 30px rgba(91,75,224,.06)}
+label{display:block;font-weight:700;margin:0 0 6px}
+input[type=text],select{width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;padding:0 14px;font:16px Heebo;margin-bottom:16px;background:#fff}
+input[type=text]:focus,select:focus{outline:none;border-color:var(--mag)}
+.drop{position:relative;border:2.5px dashed #d8cdf7;border-radius:20px;background:#fcfaff;min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:8px;padding:24px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop .ic{width:64px;height:64px;border-radius:18px;background:var(--grad);display:grid;place-items:center;color:#fff;font-size:30px}
+.drop b{font-size:19px}.drop span{color:var(--sub);font-size:14px}
+.priv{display:flex;gap:8px;align-items:center;color:#065f46;background:#ecfdf5;border-radius:12px;padding:10px 14px;font-size:14px;margin-top:14px}
+/* loading */
+.load{text-align:center;padding:60px 0}
+.spin{width:110px;height:110px;margin:0 auto 22px;border-radius:50%;background:conic-gradient(#f25c6e,#c64bf0,#5b4be0,#f25c6e);-webkit-mask:radial-gradient(circle,transparent 42px,#000 43px);mask:radial-gradient(circle,transparent 42px,#000 43px);animation:r 1.1s linear infinite}
+@keyframes r{to{transform:rotate(1turn)}}
+.lsteps{list-style:none;padding:0;margin:18px auto 0;display:grid;gap:8px;max-width:320px;text-align:right}
+.lsteps li{color:var(--sub)}.lsteps li.ok{color:var(--ink);font-weight:500}.lsteps li.ok::before{content:"✓ ";color:var(--g);font-weight:800}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+@media(max-width:760px){.how{grid-template-columns:1fr}.up{grid-template-columns:1fr}.btn{width:100%}}
+</style>
+</head>
+<body>
+<header><div class="w"><img src="logo.png" alt="FeedBack"></div></header>
+
+<!-- 1. Guide -->
+<section class="screen on" id="guide"><div class="w">
+  <div class="kicker">דוח שבועי להורים</div>
+  <h1>להיות בשליטה על התוכן שהילד שלכם צורך</h1>
+  <p class="lead">מורידים מהאפליקציה קובץ עם הנתונים, מעלים אותו לכאן, ומקבלים דוח ברור: במה צפה, מתי, ומה כדאי לבדוק.</p>
+  <div class="how"><div><b>1</b>מורידים את הקובץ מהאפליקציה</div><div><b>2</b>מעלים אותו לכאן</div><div><b>3</b>מקבלים דוח ומה עושים</div></div>
+  <h2>מאיזו אפליקציה?</h2>
+  <div class="apps" role="group" aria-label="בחירת אפליקציה">
+    <button class="app" data-app="tiktok" aria-pressed="true"><i style="background:#111">♪</i>טיקטוק</button>
+    <button class="app" data-app="youtube" aria-pressed="false"><i style="background:#ff0033">▶</i>יוטיוב</button>
+    <button class="app" data-app="instagram" aria-pressed="false"><i style="background:linear-gradient(45deg,#f9a03f,#e1306c,#833ab4)">◎</i>אינסטגרם</button>
+  </div>
+  <ol class="steps" id="steps"></ol>
+  <div class="note"><span>⏳</span><span id="wait"></span></div>
+  <div class="cta"><button class="btn" data-go="upload">יש לי את הקובץ, להעלאה ←</button></div>
+</div></section>
+
+<!-- 2. Upload -->
+<section class="screen" id="upload"><div class="w">
+  <div class="kicker">שלב 2 מתוך 3</div>
+  <h1>מעלים את הקובץ</h1>
+  <p class="lead">עוד רגע הדוח מוכן.</p>
+  <div class="up">
+    <div class="card">
+      <label for="kid">שם הילד או הילדה</label><input type="text" id="kid" value="שירה" autocomplete="off">
+      <label for="g">בן או בת</label><select id="g"><option value="m">בן</option><option value="f" selected>בת</option></select>
+      <label for="age">גיל</label>
+      <select id="age"><option>5</option><option>6</option><option>7</option><option>8</option><option selected>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option></select>
+      <label for="app2">אפליקציה</label><select id="app2"><option value="tiktok">טיקטוק</option><option value="youtube">יוטיוב</option><option value="instagram">אינסטגרם</option></select>
+    </div>
+    <div>
+      <div class="drop"><input type="file" id="file" accept=".zip,.json" aria-label="בחירת קובץ"><div class="ic">⇪</div><b>גוררים לכאן את הקובץ</b><span>או לוחצים כדי לבחור · ZIP או JSON</span></div>
+      <div class="priv">🔒 הקובץ נבדק רק בדפדפן שלך ולא נשמר אצלנו.</div>
+      <div class="cta" style="margin-top:16px"><button class="btn ghost" id="sample">לנסות עם קובץ לדוגמה</button><button class="btn ghost" data-go="guide">→ חזרה למדריך</button></div>
+    </div>
+  </div>
+</div></section>
+
+<!-- 3. Analyzing -->
+<section class="screen" id="loading"><div class="w load">
+  <div class="spin" aria-hidden="true"></div>
+  <h1 style="font-size:30px">מנתחים את השבוע…</h1>
+  <ul class="lsteps" id="lsteps"><li>קוראים את הצפיות</li><li>מסווגים נושאים לפי רמזור</li><li>בודקים הודעות</li><li>מכינים את הדוח</li></ul>
+</div></section>
+
+<script>
+const GUIDES={
+ tiktok:{wait:"הקובץ מגיע תוך כמה שעות עד יומיים. מורידים אותו ביחד עם הילד, מהחשבון שלו.",steps:[
+  ["נכנסים לפרופיל ולוחצים על ☰ למעלה",["בית","חברים","תיבת דואר","פרופיל ☰"],3],
+  ["הגדרות ופרטיות ← חשבון",["פרטיות","חשבון","אבטחה","התראות"],1],
+  ["הורדת הנתונים שלך",["פרטי משתמש","הורדת הנתונים שלך","מחיקת חשבון"],1],
+  ["בוחרים JSON ולוחצים בקשת נתונים",["TXT","JSON","כל הנתונים","בקשת נתונים"],1],
+  ["כשמוכן: לשונית הורדה ← הורדה",["בקשה","הורדה","קובץ ZIP מוכן"],1]]},
+ youtube:{wait:"Google שולחת מייל עם קישור, בדרך כלל תוך כמה שעות. מורידים מהחשבון של הילד, ביחד איתו.",steps:[
+  ["נכנסים ל-takeout.google.com",["takeout.google.com"],0],
+  ["מבטלים הכול ומסמנים רק YouTube",["ביטול הבחירה","Gmail ☐","YouTube ☑","Drive ☐"],2],
+  ["אפשרויות ← היסטוריה בפורמט JSON",["פורמטים","היסטוריה: JSON","סרטונים ☐"],1],
+  ["שלב הבא ← יצירת ייצוא",["פעם אחת","ZIP","יצירת ייצוא"],2],
+  ["מורידים את הקובץ מהמייל",["Google Takeout","הנתונים מוכנים","הורדה"],2]]},
+ instagram:{wait:"אינסטגרם שולחת התראה כשהקובץ מוכן, לפעמים תוך כמה ימים. מורידים ביחד עם הילד.",steps:[
+  ["פרופיל ← ☰ ← מרכז החשבונות",["הגדרות","מרכז החשבונות","פעילות"],1],
+  ["המידע וההרשאות שלך",["פרטים אישיים","המידע וההרשאות שלך","אבטחה"],1],
+  ["הורדת המידע שלך ← הורדה למכשיר",["העברת מידע","הורדת המידע שלך","הורדה למכשיר"],2],
+  ["טווח: שבוע אחרון · פורמט: JSON",["כל הזמנים","שבוע אחרון","HTML","JSON"],3],
+  ["יצירת קובץ ← הורדה כשמוכן",["יצירת קובץ","בתהליך…","הורדה"],2]]}};
+const $=id=>document.getElementById(id);
+function showGuide(app){
+  document.querySelectorAll(".app").forEach(b=>b.setAttribute("aria-pressed",b.dataset.app===app));
+  const g=GUIDES[app];$("wait").textContent=g.wait;$("app2").value=app;
+  $("steps").innerHTML=g.steps.map(([t,rows,hi],i)=>`<li><div class="t"><span class="n">${i+1}</span><span>${t}</span></div>
+    <div class="ph" aria-hidden="true">${rows.map((r,k)=>`<span${k===hi?' class="hi"':""}>${r}</span>`).join("")}</div></li>`).join("");}
+document.querySelectorAll(".app").forEach(b=>b.onclick=()=>showGuide(b.dataset.app));
+function go(id){document.querySelectorAll(".screen").forEach(s=>s.classList.toggle("on",s.id===id));scrollTo(0,0);location.hash=id;}
+document.querySelectorAll("[data-go]").forEach(b=>b.onclick=()=>go(b.dataset.go));
+function analyze(){go("loading");const li=[...$("lsteps").children];li.forEach(x=>x.classList.remove("ok"));
+  li.forEach((x,i)=>setTimeout(()=>x.classList.add("ok"),350*(i+1)));
+  // shortcut: prototype only — always shows the sample report; the real app parses the file here (issue #4/#5)
+  try{sessionStorage.setItem("fb-kid",JSON.stringify({name:$("kid").value,age:$("age").value,g:$("g").value,app:$("app2").value}))}catch(e){}
+  setTimeout(()=>location.href=`mock-feedback.html?name=${encodeURIComponent($("kid").value||"הילד")}&age=${$("age").value}&g=${$("g").value}&app=${$("app2").value}`,1800);}
+$("sample").onclick=analyze;$("file").onchange=()=>{if($("file").files.length)analyze();};
+showGuide("tiktok");
+const h=location.hash.slice(1);if(["guide","upload","loading"].includes(h))go(h);
+</script>
+</body>
+</html>
