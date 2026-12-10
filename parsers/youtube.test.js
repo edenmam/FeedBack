@@ -40,3 +40,13 @@ test("bad files give a clear error", () => {
   assert.throws(() => parseYouTube([]), /לא נמצאו נתונים/);
   assert.throws(() => parseYouTube("{ broken json"), SyntaxError);
 });
+
+test("works when the Google account is in Hebrew", () => {
+  const he = parseYouTube(
+    [{ header: "YouTube", title: "צפית ב-שירים לילדים", titleUrl: "https://www.youtube.com/watch?v=abc", time: "2026-12-03T14:00:00.000Z" },
+     { header: "YouTube", title: "צפית ב-מבצע!", titleUrl: "https://www.youtube.com/watch?v=ad", time: "2026-12-03T14:05:00.000Z", details: [{ name: "מ-Google Ads" }] }],
+    [{ header: "YouTube", title: "חיפשת את funny dogs", titleUrl: "https://www.youtube.com/results?search_query=funny+dogs", time: "2026-12-03T15:00:00.000Z" },
+     { header: "YouTube", title: "חיפשת את סליים", time: "2026-12-03T16:00:00.000Z" }]);
+  assert.deepEqual(he.watched.map(v => v.title), ["שירים לילדים"]); // the ad is skipped
+  assert.deepEqual(he.searches.map(s => s.text), ["סליים", "funny dogs"]); // from the link, or the title when there is no link
+});

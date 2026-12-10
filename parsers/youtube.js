@@ -1,24 +1,31 @@
+// YouTube parser: Google Takeout watch-history.json + search-history.json -> the common format in docs/contracts.md.
+// Works for any account language: it relies on links and fields, not on words like "Watched".
+
 // YouTube Takeout has no watch duration, so minutes are estimated.
 // shortcut: 4 minutes per video is a guess, replace if we get real durations
 const MIN_PER_VIDEO = 4;
+// The "Watched" / "Searched for" words depend on the account language; add new languages here when we see them
+const WATCHED_PREFIX = /^(Watched |צפית ב-?|צפית ב )/;
+const SEARCHED_PREFIX = /^(Searched for |חיפשת את |חיפשת )/;
 
 function parseYouTube(watchData, searchData = [], child = {}) {
   if (typeof watchData === "string") watchData = JSON.parse(watchData);
   if (typeof searchData === "string") searchData = JSON.parse(searchData);
 
   const watched = watchData
-    .filter(v => !v.details?.some(d => d.name === "From Google Ads")) // skip ads
+    .filter(v => !v.details) // only ads have "details", in every language
     .map(v => ({
       time: toIsraelTime(v.time),
       link: v.titleUrl || null,
-      title: v.titleUrl ? v.title.replace(/^Watched /, "") : null, // removed videos have no link and no real title
+      title: v.titleUrl ? v.title.replace(WATCHED_PREFIX, "") : null, // removed videos have no link and no real title
     }))
     .reverse(); // Takeout lists newest first
 
   const searches = searchData
     .map(s => ({
       time: toIsraelTime(s.time),
-      text: s.title.replace(/^Searched for /, ""),
+      // the link is the same in every language; the title is only a fallback
+      text: searchFromUrl(s.titleUrl) || s.title.replace(SEARCHED_PREFIX, ""),
     }))
     .reverse();
 
@@ -62,6 +69,15 @@ function parseYouTube(watchData, searchData = [], child = {}) {
 // "2026-12-09T18:47:12.345Z" -> "2026-12-09T20:47:12" in Israel time
 function toIsraelTime(t) {
   return new Date(t).toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).replace(" ", "T");
+}
+
+// "https://www.youtube.com/results?search_query=funny+dogs" -> "funny dogs"; a missing or broken link -> null
+function searchFromUrl(url) {
+  try {
+    return new URL(url).searchParams.get("search_query");
+  } catch {
+    return null;
+  }
 }
 
 // Node uses module.exports; in the browser the function is available globally
