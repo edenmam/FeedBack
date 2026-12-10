@@ -35,3 +35,12 @@ test("bad files give a clear error", () => {
   assert.throws(() => parseTikTok({ Activity: { "Video Browsing History": { VideoList: [{ Date: "not a date" }] } } }), /לא נמצאו נתונים/);
   assert.throws(() => parseTikTok("{ broken json"), SyntaxError);
 });
+
+test("works when section titles are translated (field names stay the same)", () => {
+  const j = read("sample-data/age9/user_data_tiktok.json");
+  const he = { "הפעילות שלך": j.Activity, "הודעות": j["Direct Messages"], "פרופיל": j.Profile, "הגדרות": j["App Settings"] };
+  const a = parseTikTok(he), b = parseTikTok(j);
+  assert.equal(a.stats.videos, b.stats.videos);
+  assert.equal(a.searches.length, b.searches.length);
+  assert.equal(a.messages.filter(m => m.fromChild).length, b.messages.filter(m => m.fromChild).length);
+});

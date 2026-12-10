@@ -1,44 +1,54 @@
+// TikTok parser: TikTok's "Download your data" JSON -> the common format in docs/contracts.md.
+// Works for any app language: it looks for the field names TikTok uses in code (VideoList, Date, ...),
+// not for section titles, which may be translated.
+
+// TikTok does not record watch time, so minutes are estimated
+const SEC_PER_VIDEO = 24;
+// The chat title depends on the account language; add new languages here when we see them
+const CHAT_PREFIX = /^(Chat History with |היסטוריית צ'אט עם |צ'אט עם )/i;
+
 function parseTikTok(data, child = {}) {
-  // New: if the file arrived as text, turn it into an object
+  // If the file arrived as text, turn it into an object
   if (typeof data === "string") data = JSON.parse(data);
 
-  // New: some TikTok exports call this section "Your Activity"
-  const act = data.Activity || data["Your Activity"] || {};
-  const videoList = act["Video Browsing History"]?.VideoList || [];
-  const searchList = act["Search History"]?.SearchList || [];
-
-  // New: check that the date is valid; return null if it is not
-  const toTime = s => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(s) ? s.replace(" ", "T") : null;
+  // Section titles ("Activity", "Your Activity", ...) can change, so search by field name at any depth.
+  // Search the activity section first, so we get the watch history and not the child's own posted videos.
+  const act = data.Activity || data["Your Activity"] || data;
+  const videoList = findKey(act, "VideoList") || [];
+  const searchList = findKey(act, "SearchList") || [];
+  const chats = findKey(data, "ChatHistory") || {};
+  const me = findKey(data, "ProfileMap")?.userName;
+  const limit = parseInt(findKey(data, "SettingsMap")?.["Screen Time"], 10); // "60 minutes" or "60 דקות" -> 60
 
   // TikTok lists newest first, so reverse to go from oldest to newest
   const watched = [...videoList].reverse()
-    .map(v => ({ time: toTime(v.Date), link: v.Link, title: null }))
-    .filter(v => v.time); // New: skip broken rows
+    .map(v => ({ time: toTime(v.Date || v.date), link: v.Link || v.link || null, title: null }))
+    .filter(v => v.time); // skip broken rows
 
   const searches = [...searchList].reverse()
-    .map(s => ({ time: toTime(s.Date), text: s.SearchTerm }))
+    .map(s => ({ time: toTime(s.Date || s.date), text: s.SearchTerm || s.searchTerm }))
     .filter(s => s.time && s.text);
 
   // Messages are grouped by chat; "me" is the child's username, to tell who sent each message
-  const chats = data["Direct Messages"]?.["Chat History"]?.ChatHistory || {};
-  const me = data.Profile?.["Profile Information"]?.ProfileMap?.userName;
   const messages = [];
   for (const [chatName, list] of Object.entries(chats)) {
-    for (const m of [...list].reverse()) {
-      if (!toTime(m.Date)) continue; // New: skip messages with a broken date
+    for (const m of [...(list || [])].reverse()) {
+      const time = toTime(m.Date || m.date);
+      const from = m.From || m.from;
+      if (!time) continue; // skip messages with a broken date
       messages.push({
-        time: toTime(m.Date),
-        chat: chatName.replace("Chat History with ", "").replace(":", ""),
-        from: m.From,
-        fromChild: m.From === me,
-        text: m.Content,
+        time,
+        chat: chatName.replace(CHAT_PREFIX, "").replace(/:$/, ""),
+        from,
+        fromChild: from === me,
+        text: m.Content || m.content,
       });
     }
   }
   // Put messages from all chats in time order
   messages.sort((a, b) => a.time.localeCompare(b.time));
 
-  // New: if nothing was found, this is not a valid TikTok file
+  // If nothing was found, this is not a valid TikTok file
   if (!watched.length && !searches.length && !messages.length) {
     throw new Error("לא נמצאו נתונים בקובץ. האם זה הקובץ מטיקטוק, בפורמט JSON?");
   }
@@ -53,28 +63,45 @@ function parseTikTok(data, child = {}) {
   watched.forEach(w => hours[dayOf(w.time)][hourOf(w.time)]++);
   const nightCount = watched.filter(w => isNight(hourOf(w.time))).length;
 
-  // TikTok does not record watch time, so minutes are estimated at 24 seconds per video
   const stats = {
     videos: watched.length,
-    minutes: Math.round(watched.length * 24 / 60),
-    nightPercent: watched.length ? Math.round(nightCount / watched.length * 100) : 0, // New: avoid dividing by zero
-    minutesPerDay: hours.map(day => Math.round(day.reduce((a, b) => a + b, 0) * 24 / 60)),
+    minutes: Math.round(watched.length * SEC_PER_VIDEO / 60),
+    nightPercent: watched.length ? Math.round(nightCount / watched.length * 100) : 0,
+    minutesPerDay: hours.map(day => Math.round(day.reduce((a, b) => a + b, 0) * SEC_PER_VIDEO / 60)),
     hours,
   };
 
-  // New: date range, from the earliest time to the latest
+  // Date range, from the earliest time to the latest
   const allTimes = [...watched, ...searches, ...messages].map(x => x.time).sort();
   const range = { from: allTimes[0].slice(0, 10), to: allTimes[allTimes.length - 1].slice(0, 10) };
-
-  // New: screen-time limit, e.g. "60 minutes" becomes 60
-  const limit = parseInt(data["App Settings"]?.Settings?.SettingsMap?.["Screen Time"], 10);
-  const settings = { screenTimeLimitMin: limit > 0 ? limit : null };
 
   return {
     platform: "tiktok",
     child: { name: child.name || null, age: child.age != null ? Number(child.age) : null, gender: child.gender || null },
-    range, settings, stats, watched, searches, messages,
+    range,
+    settings: { screenTimeLimitMin: limit > 0 ? limit : null },
+    stats,
+    watched,
+    searches,
+    messages,
   };
+}
+
+// Finds a field by name anywhere inside the object (first match wins)
+function findKey(obj, name) {
+  if (!obj || typeof obj !== "object") return undefined;
+  if (name in obj) return obj[name];
+  for (const value of Object.values(obj)) {
+    const found = findKey(value, name);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+// "2026-12-03 16:12:00" -> "2026-12-03T16:12:00"; a broken date -> null
+// shortcut: times are kept as TikTok writes them; check against a real export whether they are UTC and convert like YouTube
+function toTime(s) {
+  return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(s) ? s.slice(0, 19).replace(" ", "T") : null;
 }
 
 // Node uses module.exports; in the browser the function is available globally
