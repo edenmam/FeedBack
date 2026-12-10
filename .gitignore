@@ -12,3 +12,5 @@ exports/
 node_modules/
 .env
 .vercel/
+!sample-data/**/watch-history.json
+!sample-data/**/search-history.json
