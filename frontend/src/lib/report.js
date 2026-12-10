@@ -1,0 +1,42 @@
+// Shared labels, colours and small calculations for the report
+
+export const LEVELS = {
+  green: { label: 'טוב', color: '#10b981', soft: '#ecfdf5' },
+  yellow: { label: 'לשים לב', color: '#f59e0b', soft: '#fffbeb' },
+  red: { label: 'מסוכן', color: '#ef4444', soft: '#fef2f2' },
+}
+export const level = (l) => LEVELS[l] || LEVELS.green
+export const LEVEL_ORDER = { red: 0, yellow: 1, green: 2 }
+
+export const C = { ink: '#111827', sub: '#64748b', track: '#eeedf5', purple: '#8b5cf6', coral: '#f25c6e', mag: '#c64bf0', ind: '#5b4be0' }
+
+// Topic colours: calm brand tones for ordinary topics, coral and magenta for risky ones
+const CALM = ['#8b5cf6', '#6366f1', '#38bdf8', '#14b8a6', '#5b4be0', '#a78bfa', '#0ea5e9']
+const HOT = ['#f25c6e', '#c64bf0', '#fb7185']
+export function colorTopics(topics = []) {
+  let c = 0
+  let h = 0
+  return topics.map((t) => ({ ...t, color: t.level === 'red' ? HOT[h++ % HOT.length] : CALM[c++ % CALM.length] }))
+}
+
+export const APPS = { tiktok: 'טיקטוק', youtube: 'יוטיוב', instagram: 'אינסטגרם' }
+export const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
+export const isNight = (h) => h >= 23 || h < 6
+
+export function fmtDate(iso) {
+  return new Date(iso + 'T12:00:00').toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })
+}
+
+// Hebrew words that change with the child's gender
+export function words(child = {}) {
+  const f = child.gender === 'f'
+  return { watched: f ? 'צפתה' : 'צפה', searched: f ? 'מה היא חיפשה' : 'מה הוא חיפש', kid: f ? 'בת' : 'בן' }
+}
+
+// Share of topics by traffic-light level, in %
+export function levelSplit(topics = []) {
+  const sum = { green: 0, yellow: 0, red: 0 }
+  topics.forEach((t) => (sum[t.level] = (sum[t.level] || 0) + t.percent))
+  const all = sum.green + sum.yellow + sum.red || 1
+  return Object.fromEntries(Object.entries(sum).map(([k, v]) => [k, Math.round((v / all) * 100)]))
+}
