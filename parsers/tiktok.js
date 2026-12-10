@@ -7,7 +7,7 @@ const SEC_PER_VIDEO = 24;
 // The chat title depends on the account language; add new languages here when we see them
 const CHAT_PREFIX = /^(Chat History with |היסטוריית צ'אט עם |צ'אט עם )/i;
 
-function parseTikTok(data, child = {}) {
+function parseTikTok(data, child = {}, days = 7) {
   // If the file arrived as text, turn it into an object
   if (typeof data === "string") data = JSON.parse(data);
 
@@ -21,16 +21,16 @@ function parseTikTok(data, child = {}) {
   const limit = parseInt(findKey(data, "SettingsMap")?.["Screen Time"], 10); // "60 minutes" or "60 דקות" -> 60
 
   // TikTok lists newest first, so reverse to go from oldest to newest
-  const watched = [...videoList].reverse()
+  let watched = [...videoList].reverse()
     .map(v => ({ time: toTime(v.Date || v.date), link: v.Link || v.link || null, title: null }))
     .filter(v => v.time); // skip broken rows
 
-  const searches = [...searchList].reverse()
+  let searches = [...searchList].reverse()
     .map(s => ({ time: toTime(s.Date || s.date), text: s.SearchTerm || s.searchTerm }))
     .filter(s => s.time && s.text);
 
   // Messages are grouped by chat; "me" is the child's username, to tell who sent each message
-  const messages = [];
+  let messages = [];
   for (const [chatName, list] of Object.entries(chats)) {
     for (const m of [...(list || [])].reverse()) {
       const time = toTime(m.Date || m.date);
@@ -47,6 +47,14 @@ function parseTikTok(data, child = {}) {
   }
   // Put messages from all chats in time order
   messages.sort((a, b) => a.time.localeCompare(b.time));
+
+  // Keep only the last week of the file, so the report is about one week
+  if (days) {
+    const from = firstDayToKeep([...watched, ...searches, ...messages], days);
+    watched = watched.filter(x => x.time >= from);
+    searches = searches.filter(x => x.time >= from);
+    messages = messages.filter(x => x.time >= from);
+  }
 
   // If nothing was found, this is not a valid TikTok file
   if (!watched.length && !searches.length && !messages.length) {
@@ -102,6 +110,16 @@ function findKey(obj, name) {
 // shortcut: times are kept as TikTok writes them; check against a real export whether they are UTC and convert like YouTube
 function toTime(s) {
   return /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/.test(s) ? s.slice(0, 19).replace(" ", "T") : null;
+}
+
+// The first date of the last `days` days, ending on the latest date in the file (not today: the file may be a few days old)
+// e.g. latest "2026-12-09T22:45:09", days 7 -> "2026-12-03"
+function firstDayToKeep(items, days) {
+  const latest = items.map(x => x.time).sort().at(-1);
+  if (!latest) return "";
+  const end = new Date(latest.slice(0, 10) + "T00:00:00Z");
+  end.setUTCDate(end.getUTCDate() - (days - 1));
+  return end.toISOString().slice(0, 10);
 }
 
 // Node uses module.exports; in the browser the function is available globally

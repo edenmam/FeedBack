@@ -8,11 +8,11 @@ const MIN_PER_VIDEO = 4;
 const WATCHED_PREFIX = /^(Watched |צפית ב-?|צפית ב )/;
 const SEARCHED_PREFIX = /^(Searched for |חיפשת את |חיפשת )/;
 
-function parseYouTube(watchData, searchData = [], child = {}) {
+function parseYouTube(watchData, searchData = [], child = {}, days = 7) {
   if (typeof watchData === "string") watchData = JSON.parse(watchData);
   if (typeof searchData === "string") searchData = JSON.parse(searchData);
 
-  const watched = watchData
+  let watched = watchData
     .filter(v => !v.details) // only ads have "details", in every language
     .map(v => ({
       time: toIsraelTime(v.time),
@@ -21,13 +21,20 @@ function parseYouTube(watchData, searchData = [], child = {}) {
     }))
     .reverse(); // Takeout lists newest first
 
-  const searches = searchData
+  let searches = searchData
     .map(s => ({
       time: toIsraelTime(s.time),
       // the link is the same in every language; the title is only a fallback
       text: searchFromUrl(s.titleUrl) || s.title.replace(SEARCHED_PREFIX, ""),
     }))
     .reverse();
+
+  // Keep only the last week of the file, so the report is about one week
+  if (days) {
+    const from = firstDayToKeep([...watched, ...searches], days);
+    watched = watched.filter(x => x.time >= from);
+    searches = searches.filter(x => x.time >= from);
+  }
 
   if (!watched.length && !searches.length) {
     throw new Error("לא נמצאו נתונים בקובץ. האם זה הקובץ watch-history.json מיוטיוב?");
@@ -78,6 +85,16 @@ function searchFromUrl(url) {
   } catch {
     return null;
   }
+}
+
+// The first date of the last `days` days, ending on the latest date in the file (not today: the file may be a few days old)
+// e.g. latest "2026-12-09T22:45:09", days 7 -> "2026-12-03"
+function firstDayToKeep(items, days) {
+  const latest = items.map(x => x.time).sort().at(-1);
+  if (!latest) return "";
+  const end = new Date(latest.slice(0, 10) + "T00:00:00Z");
+  end.setUTCDate(end.getUTCDate() - (days - 1));
+  return end.toISOString().slice(0, 10);
 }
 
 // Node uses module.exports; in the browser the function is available globally

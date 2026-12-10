@@ -50,3 +50,8 @@ test("works when the Google account is in Hebrew", () => {
   assert.deepEqual(he.watched.map(v => v.title), ["שירים לילדים"]); // the ad is skipped
   assert.deepEqual(he.searches.map(s => s.text), ["סליים", "funny dogs"]); // from the link, or the title when there is no link
 });
+test("keeps only the last week of the file", () => {
+  const old = [...watch, { header: "YouTube", title: "Watched old video", titleUrl: "https://www.youtube.com/watch?v=old", time: "2017-12-08T10:00:00.000Z" }];
+  assert.equal(parseYouTube(old, search).stats.videos, out.stats.videos);
+  assert.equal(parseYouTube(old, search, {}, null).stats.videos, out.stats.videos + 1);
+});

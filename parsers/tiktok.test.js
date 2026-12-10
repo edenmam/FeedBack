@@ -44,3 +44,11 @@ test("works when section titles are translated (field names stay the same)", () 
   assert.equal(a.searches.length, b.searches.length);
   assert.equal(a.messages.filter(m => m.fromChild).length, b.messages.filter(m => m.fromChild).length);
 });
+test("keeps only the last week of the file", () => {
+  const j = read("sample-data/age9/user_data_tiktok.json");
+  const old = structuredClone(j);
+  old.Activity["Video Browsing History"].VideoList.push({ Date: "2025-01-01 10:00:00", Link: "https://old" });
+  assert.equal(parseTikTok(old).stats.videos, parseTikTok(j).stats.videos); // the old video is dropped
+  assert.equal(parseTikTok(old, {}, null).stats.videos, parseTikTok(j).stats.videos + 1); // null = all history
+  assert.deepEqual(parseTikTok(old).range, { from: "2026-12-03", to: "2026-12-09" });
+});
