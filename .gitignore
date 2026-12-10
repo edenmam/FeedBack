@@ -1,0 +1,14 @@
+# Never commit real data exports from a child's account.
+*.zip
+user_data*.json
+watch-history.json
+search-history.json
+Takeout/
+exports/
+# Fake demo data is fine:
+!sample-data/*.zip
+!sample-data/**/user_data_tiktok.json
+
+node_modules/
+.env
+.vercel/
