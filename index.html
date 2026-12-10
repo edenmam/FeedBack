@@ -268,6 +268,12 @@ function fromTikTok(j){
   TOPICS.filter(t=>t.risk&&tc[t.n]).forEach(t=>alerts.push({lv:"w",title:"חיפושים בנושא "+t.n,detail:tc[t.n]+" חיפושים בנושא הזה בכל התקופה."}));
   const nightN=week.filter(d=>isNight(d.getHours())).length;
   if(nightN>=5)alerts.push({lv:"w",title:"צפייה בשעות הלילה",detail:nightN+" סרטונים נצפו השבוע בין 23:00 ל-06:00."});
+  // Daily screen-time limit from the app settings (e.g. "60 minutes"); minutes per day are estimated at 24 s per video.
+  const limit=parseInt((findKey(j,"SettingsMap")||{})["Screen Time"],10);
+  if(limit>0){const DN=["א׳","ב׳","ג׳","ד׳","ה׳","ו׳","ש׳"];
+    const over=counts.map((r,i)=>[i,Math.round(r.reduce((a,b)=>a+b,0)*24/60)]).filter(([,m])=>m>limit);
+    if(over.length)alerts.push({lv:"w",title:"עברו את הגבלת זמן המסך",
+      detail:`ההגבלה היא ${limit} דקות ביום, אבל ב${over.map(([i,m])=>`יום ${DN[i]} (בערך ${m} דקות)`).join(" וב")} הצפייה הייתה ארוכה יותר. כנראה ההגבלה הוארכה.`});}
   alerts.sort((a,b)=>(a.lv==="c"?0:1)-(b.lv==="c"?0:1));
   return {name:"הדוח מהקובץ שהועלה",isSample:false,counts,secPerVideo:24,fromSearches:true,
     range:`${fmtD(new Date(from+864e5))} – ${fmtD(new Date(last))}`,
