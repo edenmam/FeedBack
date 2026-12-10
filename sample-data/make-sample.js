@@ -10,40 +10,25 @@ const at = (day, h, m = 0, s = 0) => new Date(Date.UTC(2026, 11, 3 + day, h, m, 
 const vid = () => "https://www.tiktokv.com/share/video/74" + Array.from({ length: 17 }, () => Math.floor(rnd() * 10)).join("") + "/";
 
 const PROFILES = {
-  // ---------- 5-year-old: kids' songs, Peppa, scary Huggy Wuggy, a stranger in Roblox ----------
+  // ---------- 5-year-old: watches on a parent's phone, 1-hour daily limit, no messages ----------
+  // Realistic for this age: a family account with Family Pairing, Restricted Mode and a screen-time limit.
+  // The risk is not strangers but what the feed slips in: scary and weird videos, and the limit "extended" at weekends.
   age5: {
-    me: "yoyo_kid2021", scale: 2.2,
-    late: { 1: [22, 23], 4: [22, 23, 0, 1], 5: [23, 0, 1] }, // day → extra night hours (0/1 = after midnight)
+    me: "family_cohen_kids", scale: 4.8,
+    prof: [0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0, 6, 8, 6, 3, 0, 0, 0, 0], // a bit before kindergarten, then 16:00–19:00
+    late: {},
     searches: [
-      [0, 16, "שירים לילדים"], [0, 17, "ציור קל לילדים"], [0, 19, "minecraft"], [1, 15, "פפה החזיר"],
-      [1, 18, "roblox obby"], [1, 20, "מתיחות מצחיקות"], [2, 11, "כדורגל מסי"], [2, 14, "ריקוד טיקטוק"],
-      [2, 19, "skibidi toilet"], [3, 16, "ניסויים מדעיים לילדים"], [3, 18, "huggy wuggy מפחיד"], [4, 17, "רובקס בחינם"],
-      [4, 23, "blackout challenge"], [5, 0, "אתגר החנק"], [5, 15, "fortnite"], [5, 21, "איך להיות רזה"],
-      [6, 10, "שיר בייבי שארק"], [6, 16, "free robux"], [6, 18, "funny cats"]],
-    chats: me => ({
-      "ella.besty": [
-        [1, 16, 5, "ella.besty", "ראית את הסרטון של החתול? 😂"], [1, 16, 6, me, "כןןן הכי מצחיק"],
-        [1, 16, 8, "ella.besty", "מחר בגן נשחק במחבואים?"], [1, 16, 9, me, "כן!! 🙌"]],
-      "cousin_noa": [
-        [3, 17, 30, "cousin_noa", "סבתא אמרה שבשבת כולם באים"], [3, 17, 31, me, "יששש אני אביא את הלגו"],
-        [3, 17, 33, "cousin_noa", "תשלח לי את השיר מהגן"], [3, 17, 34, me, vid()]],
-      "gan_gefen_kids": [
-        [2, 18, 2, "dani_k", "מי בא מחר לפארק?"], [2, 18, 4, "tom.b", "יואב אתה תינוק אתה לא מוזמן 😝"],
-        [2, 18, 5, "dani_k", "חחח יואב סתום ת'פה מטומטם"], [2, 18, 7, me, "למה אתם מעליבים אותי 😢"],
-        [2, 18, 8, "tom.b", "כי אתה מכוער ואף אחד לא אוהב אותך"], [2, 18, 12, "ella.besty", "די תפסיקו זה לא יפה!"]],
-      "pro_gamer_77": [
-        [4, 19, 40, "pro_gamer_77", "היי ראיתי שאתה משחק רובלוקס, אתה ממש טוב 😎"], [4, 19, 41, me, "תודה"],
-        [4, 19, 43, "pro_gamer_77", "בן כמה אתה? באיזה גן?"], [4, 19, 45, me, "5 בגן גפן"],
-        [5, 0, 12, "pro_gamer_77", "יש לי קוד רובקס בחינם בשבילך 😉 רק אל תגיד להורים, זה סוד שלנו"],
-        [5, 0, 14, "pro_gamer_77", "תשלח לי תמונה שלך ואני אשלח לך את הקוד"],
-        [5, 0, 15, "pro_gamer_77", "בוא נדבר בסנאפ, שם יותר כיף. איפה אתה גר?"]],
-    }),
-    comments: [[1, 18, 22, "וואו איזה מגניב 😍"], [4, 23, 10, "אני גם רוצה לנסות את האתגר!!"]],
-    following: ["ella.besty", "cousin_noa", "minecraft_heb", "pepa_pig_il", "pro_gamer_77"],
-    followers: ["ella.besty", "cousin_noa", "pro_gamer_77", "tom.b"],
-    bio: "אני אוהב מיינקראפט 🎮", device: ["iPad13,18", "iPadOS 18.1"],
-  },
-  // ---------- 9-year-old girl: more screen time, school, body image, a class group, a "modeling agent" ----------
+      [0, 16, "שירים לילדים"], [0, 17, "פפה החזיר"], [1, 16, "בייבי שארק"], [1, 17, "ציור קל לילדים"],
+      [2, 10, "סליים"], [2, 11, "huggy wuggy"], [2, 18, "skibidi toilet"], [3, 17, "מכוניות צעצוע"],
+      [4, 16, "huggy wuggy מפחיד"], [5, 17, "שיר לחנוכה"], [6, 16, "minecraft"], [6, 17, "funny cats"]],
+    chats: () => ({}), // Direct messages are off for this account
+    comments: [],
+    following: ["pepa_pig_il", "babyshark_official", "hop_channel", "minecraft_heb", "slime.kids"],
+    followers: [],
+    bio: "", device: ["iPhone15,3", "iOS 18.2"],
+    settings: { "App Language": "he", "Screen Time": "60 minutes", "Screen Time Passcode": "On", "Restricted Mode": "On",
+      "Family Pairing": "On", "Direct Messages": "Off", "Private Account": "Yes" },
+  },  // ---------- 9-year-old girl: more screen time, school, body image, a class group, a "modeling agent" ----------
   age9: {
     me: "shira.star_09", scale: 2.8,
     late: { 0: [22, 23, 0], 1: [23, 0, 1, 2], 2: [23, 0, 1], 5: [22, 23, 0, 1] },
@@ -79,7 +64,7 @@ const PROFILES = {
 
 function build(p) {
   seed = p.me.length * 977 + 2026;
-  const prof = [0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 2, 4, 7, 9, 8, 7, 9, 10, 6, 2, 0];
+  const prof = p.prof || [0, 0, 0, 0, 0, 0, 1, 2, 1, 0, 0, 0, 0, 2, 4, 7, 9, 8, 7, 9, 10, 6, 2, 0];
   const watch = [];
   for (let d = 0; d < 7; d++) {
     const wk = d === 1 || d === 2 ? 1.5 : 1; // Fri/Sat
@@ -104,7 +89,7 @@ function build(p) {
       "Search History": { SearchList },
       "Like List": { ItemFavoriteList: VideoList.filter(() => rnd() < .08).map(v => ({ Date: v.Date, Link: v.Link })) },
       "Favorite Videos": { FavoriteVideoList: VideoList.filter(() => rnd() < .02).map(v => ({ Date: v.Date, Link: v.Link })) },
-      "Share History": { ShareHistoryList: [{ Date: fmt(at(3, 17, 34)), SharedContent: "video", Link: vid(), Method: "chat_head" }] },
+      "Share History": { ShareHistoryList: !Object.keys(p.chats(p.me)).length ? [] : [{ Date: fmt(at(3, 17, 34)), SharedContent: "video", Link: vid(), Method: "chat_head" }] },
       "Following List": { Following: p.following.map((u, i) => ({ Date: fmt(at(i - 30, 12)), UserName: u })) },
       "Follower List": { FansList: p.followers.map((u, i) => ({ Date: fmt(at(i - 25, 12)), UserName: u })) },
       "Login History": { LoginHistoryList: [0, 2, 4, 5].map(d => ({ Date: fmt(at(d, 15, 2)), IP: "10.0.0." + (10 + d), DeviceModel: p.device[0], DeviceSystem: p.device[1], NetworkType: "Wi-Fi", Carrier: "" })) },
@@ -114,7 +99,7 @@ function build(p) {
     // TikTok is 13+; kids under 13 usually sign up with a fake birth date, as here.
     "Profile": { "Profile Information": { ProfileMap: { userName: p.me, bioDescription: p.bio, birthDate: "01-Jan-2005", emailAddress: "", telephoneNumber: "", likesReceived: "12", profilePhoto: "" } } },
     "Video": { "Videos": { VideoList: [] } }, // after "Activity" on purpose: the report takes the first VideoList it finds
-    "App Settings": { "Settings": { SettingsMap: { "App Language": "he", "Screen Time": "Off", "Restricted Mode": "Off", "Private Account": "No" } } },
+    "App Settings": { "Settings": { SettingsMap: p.settings || { "App Language": "he", "Screen Time": "Off", "Restricted Mode": "Off", "Private Account": "No" } } },
   };
 }
 
