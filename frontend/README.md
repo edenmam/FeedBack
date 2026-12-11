@@ -31,7 +31,7 @@ src/
   mocks/report.json     the mock report (copy of docs/report-example.json, see below)
   lib/report.js         labels, colours and small calculations shared by the report
   components/ui.jsx     header, buttons, titles, tags
-  components/charts/    Gauge, Ring, TopicDonut, TrafficBar, SearchBubbles, RiskMeter, MinutesPerDay, ViewingClock
+  components/charts/    Gauge, Ring, TopicDonut, TrafficBar, SearchBubbles, RiskMeter, MinutesPerDay, HoursBar
   components/           TopicRow, RiskCard
   screens/              Guide, Upload, Loading, Report
 ```
