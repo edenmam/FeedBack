@@ -2,7 +2,38 @@
 
 A weekly report for parents, built from a child's TikTok data export: what they watched, when, and what is risky.
 
-## Run it locally
+## Run the new app (frontend)
+
+The new FeedBack app lives in `frontend/` (React + Vite). It runs on mock data for now.
+
+1. Install [Node.js](https://nodejs.org) (version 20.19 or newer, or 22.12 or newer). Check with `node -v`.
+2. Get the latest code:
+   ```
+   git checkout main
+   git pull
+   ```
+3. Install and start the app:
+   ```
+   cd frontend
+   npm install
+   npm run dev
+   ```
+4. Open http://localhost:5173
+
+`npm install` is needed the first time, and again whenever `package.json` changes. Stop the app with `Ctrl+C`.
+
+Other commands, run inside `frontend/`:
+
+| Command | What it does |
+|---|---|
+| `npm run build` | Builds the app into `frontend/dist/` |
+| `npm run preview` | Serves the built app to check it |
+
+If the page shows without styles after switching branches, stop the app, run `rm -rf node_modules/.vite`, start it again and hard-refresh the browser (`Cmd+Shift+R`).
+
+More detail (folders, where the mock data is, how to plug in the real API) is in [`frontend/README.md`](frontend/README.md).
+
+## Run the old single-page report
 
 ```
 node server.js
@@ -14,7 +45,8 @@ Then open http://localhost:5180
 
 | File | What it is |
 |---|---|
-| `index.html` | The current report (upload a TikTok export or see sample data) |
+| `frontend/` | The new FeedBack app (React). See "Run the new app" above |
+| `index.html` | The old single-page report (upload a TikTok export or see sample data) |
 | `mock-feedback.html` | Mockup of the new FeedBack design (issue #26) |
 | `logo.png` | FeedBack logo |
 | `server.js` | Tiny local server |
