@@ -18,7 +18,7 @@ export default function App() {
     setIsSample(!file)
     go('loading')
     analyze.mutate(
-      { file, platform: form.app, child: { name: form.name.trim() || 'הילד', gender: form.gender, age: Number(form.age) } },
+      { file, platform: form.app, child: { name: form.name.trim(), gender: form.gender, age: Number(form.age) } },
       { onSuccess: () => go('report') },
     )
   }

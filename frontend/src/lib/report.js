@@ -30,7 +30,8 @@ export function fmtDate(iso) {
 // Hebrew words that change with the child's gender
 export function words(child = {}) {
   const f = child.gender === 'f'
-  return { watched: f ? 'צפתה' : 'צפה', searched: f ? 'מה היא חיפשה' : 'מה הוא חיפש', kid: f ? 'בת' : 'בן' }
+  const name = child.name?.trim() || (f ? 'הילדה' : 'הילד') // fallback when no name was typed
+  return { name, watched: f ? 'צפתה' : 'צפה', searched: f ? 'מה היא חיפשה' : 'מה הוא חיפש', kid: f ? 'בת' : 'בן' }
 }
 
 // Share of topics by traffic-light level, in %
