@@ -33,7 +33,7 @@ export function Lead({ children, className = '' }) {
 export function Button({ variant = 'main', className = '', ...props }) {
   const base = 'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 text-[17px] font-extrabold cursor-pointer transition disabled:opacity-60'
   const look = variant === 'main'
-    ? 'bg-grad text-white shadow-[0_8px_24px_rgba(198,75,240,.25)] hover:brightness-105'
+    ? 'bg-ind text-white shadow-[0_6px_18px_rgba(91,75,224,.22)] hover:bg-[#4c3dd0]'
     : 'border-2 border-[#dcd7fb] bg-white text-ind hover:bg-[#faf8ff]'
   return <button type="button" className={`${base} ${look} ${className}`} {...props} />
 }
@@ -53,5 +53,40 @@ export function LevelTag({ level: l }) {
       style={{ background: l.color, color: l.label === 'לשים לב' ? '#3b2500' : '#fff' }}>
       {l.label}
     </span>
+  )
+}
+
+// Progress line for the 3 steps: done ✓, current (solid), later (grey)
+const STEPS = ['מורידים את הקובץ מהאפליקציה', 'מעלים אותו לכאן', 'מקבלים דוח ומה עושים']
+export function Stepper({ current = 1 }) {
+  return (
+    <ol className="mb-8 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-0" aria-label="שלבים">
+      {STEPS.map((t, i) => {
+        const n = i + 1, done = n < current, now = n === current
+        return (
+          <li key={t} className="flex items-center gap-2.5 sm:flex-1" aria-current={now ? 'step' : undefined}>
+            <b className={`grid size-8 flex-none place-items-center rounded-full text-[15px] font-extrabold ${now ? 'bg-ind text-white' : done ? 'bg-[#efeafd] text-ind' : 'border-2 border-line text-sub'}`}>{done ? '✓' : n}</b>
+            <span className={now ? 'font-bold text-ink' : done ? 'text-ind' : 'text-sub'}>{t}</span>
+            {i < STEPS.length - 1 && <span aria-hidden="true" className={`mx-3 hidden h-px flex-1 sm:block ${done ? 'bg-[#c9c1f7]' : 'bg-line'}`} />}
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+// Letter badge for the parts of a step (א, ב)
+export function SubStep({ children }) {
+  return <span aria-hidden="true" className="grid size-6 flex-none place-items-center rounded-md bg-[#efeafd] text-[13px] font-extrabold text-ind">{children}</span>
+}
+
+// The card that holds one step
+export function StepCard({ n, title, children }) {
+  return (
+    <section className="rounded-[22px] border border-line bg-white p-5 shadow-[0_10px_30px_rgba(17,24,39,.05)] sm:p-7">
+      <p className="text-[13px] font-extrabold text-ind">שלב {n} מתוך 3</p>
+      <h2 className="mb-5 text-[clamp(22px,2.6vw,28px)] font-extrabold">{title}</h2>
+      {children}
+    </section>
   )
 }

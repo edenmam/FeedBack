@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, LabelList, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { RightAxisTick } from './axis'
 import { DAYS } from '../../lib/report'
 
 // Minutes per day (Sunday on the right). With a daily limit, the part above it is red and the limit is a dashed line.
@@ -23,7 +24,7 @@ export default function MinutesPerDay({ minutesPerDay = [], limit }) {
         <BarChart data={data} margin={{ top: 24, right: 0, bottom: 0, left: 0 }} barCategoryGap="22%">
           <CartesianGrid vertical={false} stroke="#eeedf5" />
           <XAxis dataKey="day" reversed axisLine={false} tickLine={false} tick={tick} interval={0} />
-          <YAxis orientation="right" width={34} axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+          <YAxis orientation="right" width={36} axisLine={false} tickLine={false} tick={RightAxisTick} />
           <Bar dataKey="within" stackId="m" fill="#8b5cf6" radius={[6, 6, 0, 0]} />
           <Bar dataKey="over" stackId="m" fill="#ef4444" radius={[6, 6, 0, 0]}>
             <LabelList dataKey="total" content={top} />

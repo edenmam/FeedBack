@@ -1,4 +1,4 @@
-import { Button, Header, Kicker, Lead, Page, Title } from '../components/ui'
+import { Button, Header, Kicker, Lead, Page, StepCard, Stepper, SubStep, Title } from '../components/ui'
 import AppIcon from '../components/AppIcon'
 
 // Where to tap in each app; each step shows a mini phone menu with one item highlighted
@@ -48,45 +48,48 @@ export default function Guide({ app, onApp, onNext }) {
           <Title>להיות בשליטה על התוכן שהילד שלכם צורך</Title>
           <Lead className="text-[17px]">מורידים מהאפליקציה קובץ עם הנתונים, מעלים אותו לכאן, ומקבלים דוח ברור: במה צפה, מתי, ומה כדאי לבדוק.</Lead>
 
-          <div className="mb-8 grid gap-3 sm:grid-cols-3">
-            {['מורידים את הקובץ מהאפליקציה', 'מעלים אותו לכאן', 'מקבלים דוח ומה עושים'].map((t, i) => (
-              <div key={t} className="flex items-center gap-3 rounded-2xl bg-soft px-4 py-3.5 font-medium">
-                <b className="bg-grad grid size-[34px] flex-none place-items-center rounded-full font-extrabold text-white">{i + 1}</b>{t}
-              </div>
-            ))}
-          </div>
+          <Stepper current={1} />
 
-          <h2 className="text-[clamp(20px,2.4vw,26px)] font-extrabold">מאיזו אפליקציה?</h2>
+          {/* step 1 in one card, its parts in order: A pick the app, B follow the taps */}
+          <StepCard n={1} title="מורידים את הקובץ מהאפליקציה">
+          <h3 className="flex items-center gap-2 text-[17px] font-bold"><SubStep>א</SubStep>מאיזו אפליקציה?</h3>
           <div className="mt-3.5 mb-5 flex flex-wrap gap-2.5" role="group" aria-label="בחירת אפליקציה">
             {APP_CHIPS.map(([key, name]) => (
               <button key={key} type="button" aria-pressed={app === key} onClick={() => onApp(key)}
-                className={`flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-[14px] border-2 px-4.5 text-base font-bold ${app === key ? 'border-mag bg-[#fbf5fe]' : 'border-line bg-white'}`}>
+                className={`flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-[14px] border-2 px-4.5 text-base font-bold ${app === key ? 'border-ind bg-[#f5f3ff]' : 'border-line bg-white'}`}>
                 <AppIcon app={key} />
                 {name}
               </button>
             ))}
           </div>
 
+          <h3 className="mb-3 flex items-center gap-2 text-[17px] font-bold"><SubStep>ב</SubStep>עושים את הצעדים האלה באפליקציה, לפי הסדר</h3>
           <ol className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] gap-3.5">
             {g.steps.map(([text, rows, hi], i) => (
-              <li key={text} className="flex flex-col gap-3 rounded-[18px] border border-line p-3.5 shadow-[0_8px_24px_rgba(91,75,224,.05)]">
-                <div className="flex items-start gap-2.5 font-bold leading-snug">
-                  <span className="grid size-[26px] flex-none place-items-center rounded-full bg-[#efeafd] text-sm font-extrabold text-ind">{i + 1}</span>
+              <li key={text} className="flex flex-col gap-3 rounded-[16px] bg-soft p-3.5">
+                <div className="flex items-start gap-2.5 font-semibold leading-snug">
+                  <span className="grid size-[26px] flex-none place-items-center rounded-full bg-white text-sm font-extrabold text-ind ring-1 ring-[#dcd7fb]">{i + 1}</span>
                   <span>{text}</span>
                 </div>
                 <div aria-hidden="true" className="mt-auto grid w-[136px] gap-1.5 self-center rounded-[20px] border-[3px] border-[#e2e0ea] bg-white px-2 pt-3.5 pb-2.5">
                   {rows.map((r, k) => (
-                    <span key={r} className={`truncate rounded-md px-1.5 py-1 text-[10.5px] leading-tight ${k === hi ? 'bg-grad font-bold text-white shadow-[0_0_0_2px_#fff,0_0_0_4px_#e9d5ff]' : 'bg-soft text-slate-600'}`}>{r}</span>
+                    <span key={r} className={`truncate rounded-md px-1.5 py-1 text-[10.5px] leading-tight ${k === hi ? 'bg-ind font-bold text-white' : 'bg-soft text-slate-500'}`}>{r}</span>
                   ))}
                 </div>
               </li>
             ))}
           </ol>
 
-          <div className="mb-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-3.5 py-3 text-[15px] text-[#7c4a03]">
+          <div className="flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-3.5 py-3 text-[15px] text-[#7c4a03]">
             <span>⏳</span><span>{g.wait}</span>
           </div>
-          <Button onClick={onNext} className="w-full sm:w-auto">יש לי את הקובץ, להעלאה ←</Button>
+          </StepCard>
+
+          {/* the one main action on the screen */}
+          <div className="mt-7 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
+            <Button onClick={onNext} className="w-full sm:w-auto">יש לי את הקובץ, לשלב 2 ←</Button>
+            <span className="text-sm text-sub">בשלב 2 מעלים את הקובץ ומקבלים את הדוח</span>
+          </div>
         </main>
       </Page>
     </>

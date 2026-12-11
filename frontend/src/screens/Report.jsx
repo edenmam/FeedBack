@@ -8,7 +8,7 @@ import TrafficBar from '../components/charts/TrafficBar'
 import SearchBubbles from '../components/charts/SearchBubbles'
 import RiskMeter from '../components/charts/RiskMeter'
 import MinutesPerDay from '../components/charts/MinutesPerDay'
-import ViewingClock from '../components/charts/ViewingClock'
+import HoursBar from '../components/charts/HoursBar'
 import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
 import { APPS, LEVEL_ORDER, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
@@ -178,8 +178,8 @@ export default function Report({ isSample, onNew }) {
         <Section kicker={`מתי ${w.watched}`} title="שעות וימים">
           <div className="mt-3 grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-5">
-              <CardTitle title="שעון הצפייה" sub="טבעת לכל יום, קשת לכל שעה · אדום: לילה" />
-              <ViewingClock hours={st.hours} />
+              <CardTitle title={`באילו שעות ${r.child?.name || "הילד"} ${w.watched}`} sub="כמה סרטונים בכל שעה ביום, כל השבוע ביחד" />
+              <HoursBar hours={st.hours} />
             </div>
             <div className="card lg:col-span-7">
               <CardTitle title="דקות צפייה לפי יום"
