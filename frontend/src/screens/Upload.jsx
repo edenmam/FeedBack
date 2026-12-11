@@ -15,14 +15,7 @@ export default function Upload({ form, onForm, onFile, onSample, onBack }) {
   const [file, setFile] = useState(null)
   const set = (k) => (e) => onForm({ ...form, [k]: e.target.value })
   const pick = (f) => f && setFile(f)
-  const [agreed, setAgreed] = useState(false)
-  const [needAgree, setNeedAgree] = useState(false)
-  const f = form.gender === 'f'
-  const kidName = form.name?.trim() || (f ? 'הילדה' : 'הילד')
-  const analyse = () => {
-    if (!agreed) return setNeedAgree(true)
-    return file ? onFile(file) : onSample()
-  }
+  const analyse = () => (file ? onFile(file) : onSample())
   return (
     <>
       <Header />
@@ -81,20 +74,10 @@ export default function Upload({ form, onForm, onFile, onSample, onBack }) {
             </label>
           </StepCard>
 
-          {/* issue #11: privacy and consent, right before the main button */}
-          <section aria-labelledby="privacy-title" className="mt-5 rounded-[18px] border border-[#bbf7d0] bg-[#f0fdf4] p-4 sm:p-5">
-            <h3 id="privacy-title" className="mb-2 flex items-center gap-2 text-[16px] font-bold text-[#065f46]"><span aria-hidden="true">🔒</span>פרטיות ושקיפות</h3>
-            <ul className="mb-3 grid gap-1.5 text-[15px] text-[#14532d]">
-              <li>• הקובץ משמש להכנת הדו״ח בלבד, הוא לא נשמר במערכת ולא מועבר לאף גורם חיצוני.</li>
-              <li>• מורידים את הקובץ <b>ביחד עם {kidName}</b>, מהחשבון {f ? 'שלה' : 'שלו'}, ומסבירים {f ? 'לה' : 'לו'} למה.</li>
-            </ul>
-            <label className="flex cursor-pointer items-start gap-2.5 text-[15px] font-semibold text-ink">
-              <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setNeedAgree(false) }}
-                className="mt-0.5 size-5 flex-none cursor-pointer accent-[#5b4be0]" aria-describedby={needAgree ? 'agree-err' : undefined} />
-              הורדנו את הקובץ ביחד, ו{kidName} {f ? 'יודעת' : 'יודע'} שאני בודק/ת את הנתונים
-            </label>
-            {needAgree && <p id="agree-err" role="alert" className="mt-2 text-sm font-semibold text-risk">כדי להמשיך, צריך לסמן את האישור.</p>}
-          </section>
+          {/* issue #11: privacy note, right before the main button */}
+          <p className="mt-5 flex items-start gap-2.5 rounded-[14px] border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-[15px] text-[#14532d]">
+            <span aria-hidden="true">🔒</span>הקובץ משמש להכנת הדו״ח בלבד, הוא לא נשמר במערכת ולא מועבר לאף גורם חיצוני.
+          </p>
 
           {/* the one main action on the screen */}
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">

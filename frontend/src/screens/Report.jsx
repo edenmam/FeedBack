@@ -97,7 +97,7 @@ export default function Report({ isSample, onNew }) {
   return (
     <>
       <Header>
-        <b className="block text-[15px] text-ink">{r.child?.name}{r.child?.age ? `, ${w.kid} ${r.child.age}` : ''}</b>
+        <b className="block text-[15px] text-ink">{w.name}{r.child?.age ? `, ${w.kid} ${r.child.age}` : ''}</b>
         <span className="hidden sm:inline">
           {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
         </span>
@@ -132,7 +132,7 @@ export default function Report({ isSample, onNew }) {
         </Section>
 
         {/* 2. content: the main part */}
-        <Section kicker="התוכן שנצפה השבוע" title={`במה ${r.child?.name || 'הילד'} ${w.watched} השבוע`} as="h1"
+        <Section kicker="התוכן שנצפה השבוע" title={`במה ${w.name} ${w.watched} השבוע`} as="h1"
           lead={`${(st.videos || 0).toLocaleString('en-US')} סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.`}>
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-7">
@@ -178,7 +178,7 @@ export default function Report({ isSample, onNew }) {
         <Section kicker={`מתי ${w.watched}`} title="שעות וימים">
           <div className="mt-3 grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-5">
-              <CardTitle title={`באילו שעות ${r.child?.name || "הילד"} ${w.watched}`} sub="כמה סרטונים בכל שעה ביום, כל השבוע ביחד" />
+              <CardTitle title={`באילו שעות ${w.name} ${w.watched}`} sub="כמה סרטונים בכל שעה ביום, כל השבוע ביחד" />
               <HoursBar hours={st.hours} />
             </div>
             <div className="card lg:col-span-7">
