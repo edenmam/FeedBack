@@ -1,0 +1,30 @@
+{
+  "participants": [
+    {
+      "name": "cool_guy_14"
+    },
+    {
+      "name": "×©××¨× ×××"
+    }
+  ],
+  "messages": [
+    {
+      "sender_name": "cool_guy_14",
+      "timestamp_ms": 1796590879000,
+      "content": "×× ×ª×¡×¤×¨× ×××× ×©×× ×©×× ×× × ××××¨××"
+    },
+    {
+      "sender_name": "×©××¨× ×××",
+      "timestamp_ms": 1796590509000,
+      "content": "9"
+    },
+    {
+      "sender_name": "cool_guy_14",
+      "timestamp_ms": 1796590207000,
+      "content": "××× ××ª ×××××, ××ª ××× ××ª?"
+    }
+  ],
+  "title": "cool_guy_14",
+  "is_still_participant": true,
+  "thread_path": "inbox/thread"
+}
