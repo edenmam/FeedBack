@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useReport } from '../api/useReport'
 import { Button, CardTitle, Header, Kicker, Lead, Page, Title } from '../components/ui'
 import Gauge from '../components/charts/Gauge'
 import Ring from '../components/charts/Ring'
@@ -11,7 +10,8 @@ import MinutesPerDay from '../components/charts/MinutesPerDay'
 import HoursBar from '../components/charts/HoursBar'
 import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
-import { APPS, LEVEL_ORDER, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
+import KidMenu from '../components/KidMenu'
+import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
 
 const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
 
@@ -40,8 +40,30 @@ function useWide(query = '(min-width: 768px)') {
   return wide
 }
 
-export default function Report({ isSample, onNew }) {
-  const { data: r, isLoading, isError, refetch } = useReport()
+// Weekly / monthly switch. The sample report only has one week.
+function PeriodSwitch({ period, onPeriod, canMonth }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div role="radiogroup" aria-label="תקופת הדוח" className="inline-flex rounded-full border border-line bg-soft p-1">
+        {Object.entries(PERIODS).map(([key, p]) => {
+          const off = key === 'month' && !canMonth
+          return (
+            <button key={key} type="button" role="radio" aria-checked={period === key} disabled={off} onClick={() => onPeriod(key)}
+              className={`rounded-full px-4 py-1.5 text-[15px] font-bold transition ${period === key ? 'bg-ind text-white shadow-sm' : off ? 'cursor-not-allowed text-[#b6b9c6]' : 'text-sub hover:text-ink'}`}>
+              דוח {p.label}
+            </button>
+          )
+        })}
+      </div>
+      {!canMonth && <span className="text-sm text-sub">לדוח חודשי מעלים קובץ אמיתי מהאפליקציה.</span>}
+    </div>
+  )
+}
+
+export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, onRemove, onNew }) {
+  const isSample = !kid.fromFile
+  const r = kid.reports?.[period] || kid.reports?.week
+  const P = PERIODS[r?.period || period]
   const [opened, setOpened] = useState(null) // names of open topics; null = the default (first risky topic open)
   const wide = useWide()
   const topics = useMemo(() => colorTopics(r?.topics), [r])
@@ -57,17 +79,18 @@ export default function Report({ isSample, onNew }) {
     document.getElementById(`topic-${name}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [topics])
 
-  if (isLoading) return <><Header /><p className="py-16 text-center text-sub">טוען את הדוח…</p></>
-  if (isError || !r) return (
-    <><Header /><div className="py-16 text-center"><p className="mb-3">לא הצלחנו לטעון את הדוח.</p>
-      <button type="button" className="font-bold text-ind underline" onClick={() => refetch()}>לנסות שוב</button></div></>
+  const menu = <KidMenu kid={kid} kids={kids} onPick={onPick} onAdd={onAddKid} onRemove={onRemove} />
+  if (!r) return (
+    <><Header>{menu}</Header><div className="py-16 text-center"><p className="mb-3">לא מצאנו את הדוח הזה.</p>
+      <button type="button" className="font-bold text-ind underline" onClick={onNew}>להעלות קובץ חדש</button></div></>
   )
 
   const w = words(r.child)
   const st = r.stats || {}
   const limit = r.settings?.screenTimeLimitMin ?? null
   const hours = (st.minutes || 0) / 60
-  const goal = limit ? (limit * 7) / 60 : null
+  const days = st.daily?.length || 7
+  const goal = limit ? (limit * days) / 60 : null
   const suspicious = (r.alerts || []).filter((a) => a.type === 'message' && a.level === 'red').length
   const [sw, sc] = scoreWord(r.safetyScore ?? 0)
   const maxPct = Math.max(1, ...topics.map((t) => t.percent))
@@ -75,9 +98,9 @@ export default function Report({ isSample, onNew }) {
     .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 3)
 
   const stats = [
-    { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : 'בשבוע', share: goal ? hours / goal : hours / 14, color: goal && hours > goal ? '#ef4444' : '#8b5cf6' },
+    { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : P.inThe, share: goal ? hours / goal : hours / (2 * days), color: goal && hours > goal ? '#ef4444' : '#6366f1' },
     { v: `${split.green + split.yellow}%`, k: 'תוכן תקין', sub: 'טוב + לשים לב', share: (split.green + split.yellow) / 100, color: '#10b981' },
-    { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#8b5cf6' },
+    { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#6366f1' },
     { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
   ]
 
@@ -97,24 +120,42 @@ export default function Report({ isSample, onNew }) {
   return (
     <>
       <Header>
-        <b className="block text-[15px] text-ink">{w.name}{r.child?.age ? `, ${w.kid} ${r.child.age}` : ''}</b>
-        <span className="hidden sm:inline">
-          {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
-        </span>
+        <div className="flex items-center gap-4">
+          <span className="hidden text-end md:block">
+            <b className="block text-ink">דוח {P.label}{r.child?.age ? ` · ${w.kid} ${r.child.age}` : ''}</b>
+            {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
+          </span>
+          {menu}
+        </div>
       </Header>
 
       <main>
+        <Page wide>
+          <div className="mt-6"><PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} /></div>
+          {period === 'month' && days < 28 && (
+            <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
+          )}
+        </Page>
+        {/* real file: say which parts come from it and which are still sample (until the AI server, #7) */}
+        {r.fromFile && (
+          <Page wide>
+            <div role="note" className="mt-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-4 py-3 text-[15px] text-[#7c4a03]">
+              <span aria-hidden="true">ℹ️</span>
+              <span>הצפיות, השעות, הדקות בכל יום והחיפושים מגיעים מהקובץ שהעליתם. <b>ציון הבטיחות, הנושאים, ההתראות ומד הסיכון הם עדיין דוגמה</b>, עד שהחיבור ל-AI יהיה מוכן.</span>
+            </div>
+          </Page>
+        )}
         {/* 1. the week at a glance */}
         <Section>
           <div className="grid gap-4 lg:grid-cols-12">
-            <div className="card flex flex-col items-center bg-gradient-to-b from-[#fbf7ff] to-white to-60% text-center lg:col-span-4">
-              <CardTitle title="ציון בטיחות השבוע" />
+            <div className="card flex flex-col items-center bg-gradient-to-b from-[#f5f7ff] to-white to-60% text-center lg:col-span-4">
+              <CardTitle title={`ציון בטיחות ${P.this}`} />
               <Gauge value={r.safetyScore ?? 0} />
               <div className="mt-1 text-xl font-black" style={{ color: sc }}>{sw}</div>
               <p className="mt-1 text-[15px] text-slate-600">{r.summary}</p>
             </div>
             <div className="card lg:col-span-8">
-              <CardTitle title="השבוע במספרים" sub="כל עיגול מראה כמה מתוך היעד או מתוך כל הצפייה" />
+              <CardTitle title={`${P.this} במספרים`} sub="כל עיגול מראה כמה מתוך היעד או מתוך כל הצפייה" />
               <div className="grid grid-cols-2 gap-x-4 gap-y-5 pt-2">
                 {stats.map((s) => (
                   <div key={s.k} className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3.5">
@@ -132,7 +173,7 @@ export default function Report({ isSample, onNew }) {
         </Section>
 
         {/* 2. content: the main part */}
-        <Section kicker="התוכן שנצפה השבוע" title={`במה ${w.name} ${w.watched} השבוע`} as="h1"
+        <Section kicker={`התוכן שנצפה ${P.this}`} title={`במה ${w.name} ${w.watched} ${P.this}`} as="h1"
           lead={`${(st.videos || 0).toLocaleString('en-US')} סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.`}>
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-7">
@@ -164,10 +205,10 @@ export default function Report({ isSample, onNew }) {
         </Section>
 
         {/* 3. risk */}
-        <Section kicker="מסוכנות" title="מה כדאי לבדוק השבוע" lead="הדברים שה-AI סימן, מהדחוף ביותר.">
+        <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שה-AI סימן, מהדחוף ביותר.">
           {risks.length ? (
             <div className="grid gap-3.5 lg:grid-cols-3">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
-          ) : <p className="text-sub">לא נמצא משהו מדאיג השבוע.</p>}
+          ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}
           <div className="card mt-4">
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />
             <RiskMeter areas={r.areas} />
@@ -178,13 +219,13 @@ export default function Report({ isSample, onNew }) {
         <Section kicker={`מתי ${w.watched}`} title="שעות וימים">
           <div className="mt-3 grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-5">
-              <CardTitle title={`באילו שעות ${w.name} ${w.watched}`} sub="כמה סרטונים בכל שעה ביום, כל השבוע ביחד" />
+              <CardTitle title={`באילו שעות ${w.name} ${w.watched}`} sub={`כמה סרטונים בכל שעה ביום, כל ${P.this} ביחד`} />
               <HoursBar hours={st.hours} />
             </div>
             <div className="card lg:col-span-7">
               <CardTitle title="דקות צפייה לפי יום"
-                sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : 'דקות צפייה בכל יום בשבוע'} />
-              <MinutesPerDay minutesPerDay={st.minutesPerDay} limit={limit} />
+                sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : `דקות צפייה בכל יום ${P.inThe}`} />
+              <MinutesPerDay minutesPerDay={st.minutesPerDay} daily={st.daily} limit={limit} />
             </div>
           </div>
         </Section>
@@ -193,7 +234,7 @@ export default function Report({ isSample, onNew }) {
       <footer className="mt-12 border-t border-line">
         <Page wide>
           <div className="flex flex-col items-center gap-3 py-10 text-center">
-            <h2 className="text-[clamp(20px,2.4vw,26px)] font-extrabold">רוצים לבדוק שבוע נוסף?</h2>
+            <h2 className="text-[clamp(20px,2.4vw,26px)] font-extrabold">רוצים לבדוק תקופה נוספת?</h2>
             <p className="text-sub">מעלים קובץ חדש ומקבלים דוח מעודכן.</p>
             <Button onClick={onNew} className="w-full sm:w-auto">דוח חדש ←</Button>
             <img src="/logo.png" alt="FeedBack" className="mt-6 h-7 w-auto" />

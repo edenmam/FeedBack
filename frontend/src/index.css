@@ -8,9 +8,10 @@
   --color-line: #e8eaf2;
   --color-soft: #f6f5fb;
   --color-track: #eeedf5;
-  --color-coral: #f25c6e;
-  --color-mag: #c64bf0;
-  --color-ind: #5b4be0;
+  /* brand: one solid indigo (logo option 4), no gradients */
+  --color-ind: #6366f1;
+  --color-ind-dark: #4f46e5;
+  --color-ind-soft: #eef2ff;
   --color-ok: #10b981;
   --color-warn: #f59e0b;
   --color-risk: #ef4444;
@@ -20,18 +21,15 @@
   /* let grid and flex children shrink, so charts never push the page wider than the screen */
   * { min-width: 0; }
   body { @apply bg-white text-ink font-sans antialiased; }
-  :focus-visible { outline: 2px solid var(--color-mag); outline-offset: 2px; }
+  :focus-visible { outline: 2px solid var(--color-ind); outline-offset: 2px; }
 }
 
 @layer components {
-  .bg-grad { background-image: linear-gradient(90deg, #f25c6e, #c64bf0 55%, #5b4be0); }
-  .text-grad {
-    background-image: linear-gradient(90deg, #f25c6e, #c64bf0 55%, #5b4be0);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
+  .bg-grad { background-color: var(--color-ind); }
+  .text-grad { color: var(--color-ind); }
   .card {
     @apply bg-white border border-line rounded-[20px] p-4 sm:p-6;
-    box-shadow: 0 1px 2px rgba(17, 24, 39, .04), 0 12px 32px rgba(91, 75, 224, .07);
+    box-shadow: 0 1px 2px rgba(17, 24, 39, .04), 0 12px 32px rgba(99, 102, 241, .07);
   }
 }
 
