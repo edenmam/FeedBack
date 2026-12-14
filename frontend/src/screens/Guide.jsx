@@ -1,37 +1,46 @@
 import { Button, Header, Kicker, Lead, Page, StepCard, Stepper, SubStep, Title } from '../components/ui'
 import AppIcon from '../components/AppIcon'
 
-// Where to tap in each app; each step shows a mini phone menu with one item highlighted
+// A web address inside Hebrew text: always left-to-right and on its own, so it never breaks or flips
+const Url = ({ children }) => (
+  <bdi dir="ltr" className="my-1 inline-block whitespace-nowrap rounded-md bg-white px-1.5 py-0.5 text-[14px] font-bold text-ind ring-1 ring-[#dcd7fb]">{children}</bdi>
+)
+// The exact words to look for on the screen
+const Tap = ({ children }) => <b className="font-bold text-ink">״{children}״</b>
+
+// Each app: 5 steps, each a short title, one line on what to tap, and a mini phone screen with that item highlighted.
+// `warn` marks the one step people get wrong. Menu names change a little between app versions.
 const GUIDES = {
   tiktok: {
-    wait: 'הקובץ מגיע תוך כמה שעות עד יומיים. מורידים אותו ביחד עם הילד, מהחשבון שלו.',
     steps: [
-      ['נכנסים לפרופיל ולוחצים על ☰ למעלה', ['בית', 'חברים', 'תיבת דואר', 'פרופיל ☰'], 3],
-      ['הגדרות ופרטיות ← חשבון', ['פרטיות', 'חשבון', 'אבטחה', 'התראות'], 1],
-      ['הורדת הנתונים שלך', ['פרטי משתמש', 'הורדת הנתונים שלך', 'מחיקת חשבון'], 1],
-      ['בוחרים JSON ולוחצים בקשת נתונים', ['TXT', 'JSON', 'כל הנתונים', 'בקשת נתונים'], 1],
-      ['כשמוכן: לשונית הורדה ← הורדה', ['בקשה', 'הורדה', 'קובץ ZIP מוכן'], 1],
+      { t: 'פרופיל ← ☰', d: 'בטלפון של הילד/ה, בפינה העליונה.', m: [['בית', 'חברים', 'תיבת דואר', 'פרופיל ☰'], 3] },
+      { t: 'הגדרות ופרטיות ← חשבון', d: <>בגרסאות מסוימות: <Tap>ניהול חשבון</Tap>.</>, m: [['פרטיות', 'חשבון', 'אבטחה'], 1] },
+      { t: 'הורדת הנתונים שלך', d: <>לשונית <Tap>בקשת נתונים</Tap>.</>, m: [['פרטי משתמש', 'הורדת הנתונים שלך', 'מחיקת חשבון'], 1] },
+      { t: 'בוחרים JSON ← בקשת נתונים', d: 'כל הנתונים, בפורמט JSON.', warn: 'JSON ולא TXT', m: [['TXT', 'JSON', 'כל הנתונים', 'בקשת נתונים'], 1] },
+      { t: 'כשמוכן: הורדת נתונים ← הורדה', d: 'מגיעה התראה. יש 4 ימים להוריד.', m: [['בקשת נתונים', 'הורדת נתונים', 'הורדה'], 2] },
     ],
+    wait: 'הקובץ מוכן בדרך כלל תוך כמה שעות, לפעמים כמה ימים. מעלים אותו כמו שהוא, בלי לפתוח את ה-ZIP.',
   },
   youtube: {
-    wait: 'Google שולחת מייל עם קישור, בדרך כלל תוך כמה שעות. מורידים מהחשבון של הילד, ביחד איתו.',
     steps: [
-      ['נכנסים ל-takeout.google.com', ['takeout.google.com'], 0],
-      ['מבטלים הכול ומסמנים רק YouTube', ['ביטול הבחירה', 'Gmail ☐', 'YouTube ☑', 'Drive ☐'], 2],
-      ['אפשרויות ← היסטוריה בפורמט JSON', ['פורמטים', 'היסטוריה: JSON', 'סרטונים ☐'], 1],
-      ['שלב הבא ← יצירת ייצוא', ['פעם אחת', 'ZIP', 'יצירת ייצוא'], 2],
-      ['מורידים את הקובץ מהמייל', ['Google Takeout', 'הנתונים מוכנים', 'הורדה'], 2],
+      { t: 'פותחים את Google Takeout', d: <>בדפדפן, בחשבון של הילד/ה:<br /><Url>takeout.google.com</Url></>, m: [['takeout.google.com'], 0] },
+      { t: 'מסמנים רק YouTube', d: <><Tap>ביטול הבחירה</Tap>, ואז ✓ ליד YouTube.</>, m: [['ביטול הבחירה', 'Gmail ☐', 'YouTube ☑'], 2] },
+      { t: 'היסטוריה בפורמט JSON', d: <><Tap>פורמטים מרובים</Tap> ← בשורה <Tap>היסטוריה</Tap> בוחרים JSON.</>, warn: 'ברירת המחדל היא HTML', m: [['פורמטים מרובים', 'היסטוריה: JSON', 'אישור'], 1] },
+      { t: 'השלב הבא ← יצירת ייצוא', d: 'משאירים: פעם אחת, ZIP.', m: [['פעם אחת', '‎.zip', 'יצירת ייצוא'], 2] },
+      { t: 'מורידים מהמייל', d: <>במייל מ-Google: <Tap>הורדת הקבצים</Tap>.</>, m: [['Google Takeout', 'הנתונים מוכנים', 'הורדה'], 2] },
     ],
+    wait: 'בדרך כלל כמה דקות עד כמה שעות. מעלים את קובץ ה-ZIP כמו שהוא.',
   },
   instagram: {
-    wait: 'אינסטגרם שולחת התראה כשהקובץ מוכן, לפעמים תוך כמה ימים. מורידים ביחד עם הילד.',
+    soon: 'עדיין אין לנו תמיכה בקבצים מאינסטגרם. אפשר כבר להוריד את הקובץ, והניתוח יגיע בקרוב.',
     steps: [
-      ['פרופיל ← ☰ ← מרכז החשבונות', ['הגדרות', 'מרכז החשבונות', 'פעילות'], 1],
-      ['המידע וההרשאות שלך', ['פרטים אישיים', 'המידע וההרשאות שלך', 'אבטחה'], 1],
-      ['הורדת המידע שלך ← הורדה למכשיר', ['העברת מידע', 'הורדת המידע שלך', 'הורדה למכשיר'], 2],
-      ['טווח: שבוע אחרון · פורמט: JSON', ['כל הזמנים', 'שבוע אחרון', 'HTML', 'JSON'], 3],
-      ['יצירת קובץ ← הורדה כשמוכן', ['יצירת קובץ', 'בתהליך…', 'הורדה'], 2],
+      { t: 'פרופיל ← ☰ ← מרכז החשבונות', d: 'בטלפון של הילד/ה.', m: [['הגדרות', 'מרכז החשבונות', 'פעילות'], 1] },
+      { t: 'המידע וההרשאות שלך', d: <>ואז <Tap>הורדת המידע שלך</Tap>.</>, m: [['פרטים אישיים', 'המידע וההרשאות שלך', 'אבטחה'], 1] },
+      { t: 'הורדה למכשיר', d: <><Tap>כל המידע הזמין</Tap> ← הורדה למכשיר.</>, m: [['העברת מידע', 'הורדת המידע שלך', 'הורדה למכשיר'], 2] },
+      { t: 'החודש האחרון · JSON', d: 'טווח, פורמט, ואז יצירת קבצים.', warn: 'JSON ולא HTML', m: [['החודש האחרון', 'HTML', 'JSON', 'יצירת קבצים'], 2] },
+      { t: 'כשמוכן: הורדה', d: 'מגיעה התראה ומייל.', m: [['יצירת קובץ', 'בתהליך…', 'הורדה'], 2] },
     ],
+    wait: 'זה יכול לקחת מכמה שעות ועד כמה ימים. הקובץ זמין להורדה רק לכמה ימים.',
   },
 }
 
@@ -44,7 +53,7 @@ export default function Guide({ app, onApp, onNext }) {
       <Header />
       <Page>
         <main className="py-8 pb-14">
-          <Kicker>דוח שבועי להורים</Kicker>
+          <Kicker>דוח להורים</Kicker>
           <Title>להיות בשליטה על התוכן שהילד שלכם צורך</Title>
           <Lead className="text-[17px]">מורידים מהאפליקציה קובץ עם הנתונים, מעלים אותו לכאן, ומקבלים דוח ברור: במה צפה, מתי, ומה כדאי לבדוק.</Lead>
 
@@ -56,24 +65,36 @@ export default function Guide({ app, onApp, onNext }) {
           <div className="mt-3.5 mb-5 flex flex-wrap gap-2.5" role="group" aria-label="בחירת אפליקציה">
             {APP_CHIPS.map(([key, name]) => (
               <button key={key} type="button" aria-pressed={app === key} onClick={() => onApp(key)}
-                className={`flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-[14px] border-2 px-4.5 text-base font-bold ${app === key ? 'border-ind bg-[#f5f3ff]' : 'border-line bg-white'}`}>
+                className={`flex min-h-[52px] cursor-pointer items-center gap-2.5 rounded-[14px] border-2 px-4.5 text-base font-bold ${app === key ? 'border-ind bg-[#eef2ff]' : 'border-line bg-white'}`}>
                 <AppIcon app={key} />
                 {name}
               </button>
             ))}
           </div>
 
-          <h3 className="mb-3 flex items-center gap-2 text-[17px] font-bold"><SubStep>ב</SubStep>עושים את הצעדים האלה באפליקציה, לפי הסדר</h3>
-          <ol className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,165px),1fr))] gap-3.5">
-            {g.steps.map(([text, rows, hi], i) => (
-              <li key={text} className="flex flex-col gap-3 rounded-[16px] bg-soft p-3.5">
-                <div className="flex items-start gap-2.5 font-semibold leading-snug">
+          <h3 className="mb-3 flex items-center gap-2 text-[17px] font-bold"><SubStep>ב</SubStep>עושים את הצעדים האלה, לפי הסדר</h3>
+
+          {g.soon && (
+            <p className="mb-4 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-3.5 py-3 text-[15px] text-[#7c4a03]">
+              <span aria-hidden="true">ℹ️</span><span>{g.soon}</span>
+            </p>
+          )}
+
+          <ol className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,180px),1fr))] gap-3.5">
+            {g.steps.map((st, i) => (
+              <li key={st.t} className="flex flex-col gap-2.5 rounded-[16px] bg-soft p-3.5">
+                <div className="flex items-start gap-2.5">
                   <span className="grid size-[26px] flex-none place-items-center rounded-full bg-white text-sm font-extrabold text-ind ring-1 ring-[#dcd7fb]">{i + 1}</span>
-                  <span>{text}</span>
+                  <b className="font-semibold leading-snug">{st.t}</b>
                 </div>
+                <p className="-mt-1 text-[14px] leading-snug text-slate-600">{st.d}</p>
+                {st.warn && (
+                  <span className="self-start rounded-lg bg-[#fef2f2] px-2 py-1 text-[13px] font-bold text-[#b91c1c]">⚠️ {st.warn}</span>
+                )}
+                {/* mini phone screen: the item to tap is highlighted */}
                 <div aria-hidden="true" className="mt-auto grid w-[136px] gap-1.5 self-center rounded-[20px] border-[3px] border-[#e2e0ea] bg-white px-2 pt-3.5 pb-2.5">
-                  {rows.map((r, k) => (
-                    <span key={r} className={`truncate rounded-md px-1.5 py-1 text-[10.5px] leading-tight ${k === hi ? 'bg-ind font-bold text-white' : 'bg-soft text-slate-500'}`}>{r}</span>
+                  {st.m[0].map((r, k) => (
+                    <span key={r} className={`truncate rounded-md px-1.5 py-1 text-[10.5px] leading-tight ${k === st.m[1] ? 'bg-ind font-bold text-white' : 'bg-soft text-slate-500'}`}>{r}</span>
                   ))}
                 </div>
               </li>
@@ -81,7 +102,7 @@ export default function Guide({ app, onApp, onNext }) {
           </ol>
 
           <div className="flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-3.5 py-3 text-[15px] text-[#7c4a03]">
-            <span>⏳</span><span>{g.wait}</span>
+            <span aria-hidden="true">⏳</span><span>{g.wait}</span>
           </div>
           </StepCard>
 

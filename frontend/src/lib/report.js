@@ -8,11 +8,11 @@ export const LEVELS = {
 export const level = (l) => LEVELS[l] || LEVELS.green
 export const LEVEL_ORDER = { red: 0, yellow: 1, green: 2 }
 
-export const C = { ink: '#111827', sub: '#64748b', track: '#eeedf5', purple: '#8b5cf6', coral: '#f25c6e', mag: '#c64bf0', ind: '#5b4be0' }
+export const C = { ink: '#111827', sub: '#64748b', track: '#eeedf5', purple: '#6366f1', ind: '#6366f1', indDark: '#4f46e5' }
 
-// Topic colours: calm brand tones for ordinary topics, coral and magenta for risky ones
-const CALM = ['#8b5cf6', '#6366f1', '#38bdf8', '#14b8a6', '#5b4be0', '#a78bfa', '#0ea5e9']
-const HOT = ['#f25c6e', '#c64bf0', '#fb7185']
+// Topic colours: calm brand tones for ordinary topics, coral and rose for risky ones
+const CALM = ['#6366f1', '#818cf8', '#38bdf8', '#14b8a6', '#4338ca', '#a5b4fc', '#0ea5e9']
+const HOT = ['#f25c6e', '#e11d48', '#fb7185']
 export function colorTopics(topics = []) {
   let c = 0
   let h = 0
@@ -20,6 +20,11 @@ export function colorTopics(topics = []) {
 }
 
 export const APPS = { tiktok: 'טיקטוק', youtube: 'יוטיוב', instagram: 'אינסטגרם' }
+// Words that change with the report's period
+export const PERIODS = {
+  week: { label: 'שבועי', this: 'השבוע', inThe: 'בשבוע', days: 7 },
+  month: { label: 'חודשי', this: 'החודש', inThe: 'בחודש', days: 30 },
+}
 export const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
 export const isNight = (h) => h >= 23 || h < 6
 

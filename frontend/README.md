@@ -1,7 +1,7 @@
 # FeedBack frontend
 
 The parent-facing app: **Guide → Upload → Loading → Report**, in Hebrew, right to left.
-This is the design as a working app with **mock data only**. Nothing is uploaded or analysed yet.
+Upload a real TikTok or YouTube export and the app reads it **in the browser** with the team's parsers (`../parsers`). Views, hours, minutes per day, searches and the screen-time limit come from the file. The safety score, topics, alerts and risk areas still come from the sample until the AI server is ready (#7), and the report says so.
 
 ## Run it
 
@@ -26,9 +26,12 @@ Then open http://localhost:5173. To jump straight to a screen, use `#upload` or 
 
 ```
 src/
-  api/reportApi.js      fetchReport() and analyzeExport(): today they return the mock, later they call the server
+  api/reportApi.js      fetchReport() and analyzeExport(): file → parser output + sample AI parts; later it calls the AI server
+  lib/readExport.js     opens the ZIP/JSON, picks the TikTok or YouTube parser, and gives clear errors for a wrong or empty file
   api/useReport.js      React Query hooks: useReport() for the report screen, useAnalyze() for the upload
   mocks/report.json     the mock report (copy of docs/report-example.json, see below)
+  mocks/report-month.json  monthly fixture for the sample (made by sample-data/make-month-sample.js)
+  lib/savedKids.js      the parent's children and their reports, kept in this browser (localStorage), never the file
   lib/report.js         labels, colours and small calculations shared by the report
   components/ui.jsx     header, buttons, titles, tags
   components/charts/    Gauge, Ring, TopicDonut, TrafficBar, SearchBubbles, RiskMeter, MinutesPerDay, HoursBar

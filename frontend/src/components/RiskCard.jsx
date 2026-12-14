@@ -33,7 +33,7 @@ export default function RiskCard({ alert }) {
       {alert.suggestion && (
         <div className="mt-auto pt-3">
           <div className="rounded-[10px] bg-[#f3f1f8] px-3 py-2 text-sm">
-            <b className="block text-xs text-mag">איך לפתוח שיחה</b>
+            <b className="block text-xs text-ind">איך לפתוח שיחה</b>
             {alert.suggestion}
           </div>
         </div>

@@ -26,13 +26,13 @@ export default function HoursBar({ hours = [] }) {
               )} />
             <YAxis orientation="right" width={36} axisLine={false} tickLine={false} allowDecimals={false} tick={RightAxisTick} />
             <Bar dataKey="v" radius={[4, 4, 0, 0]} isAnimationActive={false}>
-              {data.map((d) => <Cell key={d.h} fill={isNight(d.h) ? '#ef4444' : '#8b5cf6'} />)}
+              {data.map((d) => <Cell key={d.h} fill={isNight(d.h) ? '#ef4444' : '#6366f1'} />)}
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
       <div className="mt-2 flex gap-4 text-[13px] text-sub">
-        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-[#8b5cf6]" />יום</span>
+        <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-[#6366f1]" />יום</span>
         <span className="flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-risk" />לילה (23:00–06:00)</span>
       </div>
     </div>

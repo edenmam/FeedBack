@@ -33,7 +33,7 @@ export function Lead({ children, className = '' }) {
 export function Button({ variant = 'main', className = '', ...props }) {
   const base = 'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 text-[17px] font-extrabold cursor-pointer transition disabled:opacity-60'
   const look = variant === 'main'
-    ? 'bg-ind text-white shadow-[0_6px_18px_rgba(91,75,224,.22)] hover:bg-[#4c3dd0]'
+    ? 'bg-ind text-white shadow-[0_6px_18px_rgba(91,75,224,.22)] hover:bg-ind-dark'
     : 'border-2 border-[#dcd7fb] bg-white text-ind hover:bg-[#faf8ff]'
   return <button type="button" className={`${base} ${look} ${className}`} {...props} />
 }

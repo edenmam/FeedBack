@@ -27,7 +27,7 @@ function pack(searches) {
 }
 
 // Calm purple tones for ordinary searches; amber and red by risk level
-const fill = (s) => (s.level === 'green' ? '#8b5cf6' : level(s.level).color)
+const fill = (s) => (!s.level || s.level === 'green' ? '#6366f1' : level(s.level).color) // no level yet = calm indigo
 
 export default function SearchBubbles({ searches = [] }) {
   const ref = useRef(null)
