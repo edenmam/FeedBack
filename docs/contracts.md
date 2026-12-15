@@ -28,6 +28,12 @@
 
 זמנים תמיד בפורמט `2026-12-03T16:12:00`.
 
+**דוח משולב (`parsers/combine.js`):** כשמאחדים כמה אפליקציות, `platform` הוא `"combined"`, ויש עוד שני שדות:
+- `platforms`: האפליקציות שבדוח, למשל `["tiktok","youtube"]`
+- `stats.byPlatform`: סרטונים ודקות לכל אפליקציה, למשל `{"youtube":{"videos":143,"minutes":572}}`
+
+וכל פריט ב-`watched`, `searches` ו-`messages` מקבל `platform`, כדי להראות מאיפה הוא הגיע.
+
 ---
 
 ## חוזה 2: מה שה-AI מוציא (`report-example.json`)
