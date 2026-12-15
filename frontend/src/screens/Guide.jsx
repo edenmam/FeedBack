@@ -10,8 +10,11 @@ const Tap = ({ children }) => <b className="font-bold text-ink">״{children}״</
 
 // Each app: 5 steps, each a short title, one line on what to tap, and a mini phone screen with that item highlighted.
 // `warn` marks the one step people get wrong. Menu names change a little between app versions.
+// `link` opens the app's data download page directly, which skips the first 2 steps (#36).
+// Only YouTube has one: checked on a phone, the TikTok and Instagram links open the app's home instead.
 const GUIDES = {
   tiktok: {
+    // no link: on a phone the TikTok web link just opens the app's home screen, not the download page
     steps: [
       { t: 'פרופיל ← ☰', d: 'בטלפון של הילד/ה, בפינה העליונה.', m: [['בית', 'חברים', 'תיבת דואר', 'פרופיל ☰'], 3] },
       { t: 'הגדרות ופרטיות ← חשבון', d: <>בגרסאות מסוימות: <Tap>ניהול חשבון</Tap>.</>, m: [['פרטיות', 'חשבון', 'אבטחה'], 1] },
@@ -22,6 +25,7 @@ const GUIDES = {
     wait: 'הקובץ מוכן בדרך כלל תוך כמה שעות, לפעמים כמה ימים. מעלים אותו כמו שהוא, בלי לפתוח את ה-ZIP.',
   },
   youtube: {
+    link: 'https://takeout.google.com/settings/takeout/custom/youtube',
     steps: [
       { t: 'פותחים את Google Takeout', d: <>בדפדפן, בחשבון של הילד/ה:<br /><Url>takeout.google.com</Url></>, m: [['takeout.google.com'], 0] },
       { t: 'מסמנים רק YouTube', d: <><Tap>ביטול הבחירה</Tap>, ואז ✓ ליד YouTube.</>, m: [['ביטול הבחירה', 'Gmail ☐', 'YouTube ☑'], 2] },
@@ -32,6 +36,7 @@ const GUIDES = {
     wait: 'בדרך כלל כמה דקות עד כמה שעות. מעלים את קובץ ה-ZIP כמו שהוא.',
   },
   instagram: {
+    // no link: same as TikTok, on a phone it opens the app instead of the download page
     steps: [
       { t: 'פרופיל ← ☰ ← מרכז החשבונות', d: 'בטלפון של הילד/ה.', m: [['הגדרות', 'מרכז החשבונות', 'פעילות'], 1] },
       { t: 'המידע וההרשאות שלך', d: <>ואז <Tap>הורדת המידע שלך</Tap>.</>, m: [['פרטים אישיים', 'המידע וההרשאות שלך', 'אבטחה'], 1] },
@@ -72,6 +77,16 @@ export default function Guide({ app, onApp, onNext }) {
           </div>
 
           <h3 className="mb-3 flex items-center gap-2 text-[17px] font-bold"><SubStep>ב</SubStep>עושים את הצעדים האלה, לפי הסדר</h3>
+
+          {/* shortcut: open the download page directly and skip steps 1-2 */}
+          {g.link && <a href={g.link} target="_blank" rel="noopener noreferrer"
+            className="mb-4 flex min-h-[52px] items-center justify-between gap-3 rounded-[14px] border-2 border-ind bg-[#eef2ff] px-4 py-3 font-bold text-ind">
+            <span>
+              ⚡ קיצור דרך: פותחים ישר את עמוד ההורדה
+              <span className="block text-[14px] font-normal text-slate-600">ומדלגים על צעדים 1 ו-2. פותחים בטלפון של הילד/ה, בחשבון שלו או שלה.</span>
+            </span>
+            <span aria-hidden="true">↗</span>
+          </a>}
 
           {g.soon && (
             <p className="mb-4 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-3.5 py-3 text-[15px] text-[#7c4a03]">
