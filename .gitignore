@@ -14,3 +14,7 @@ node_modules/
 .vercel/
 !sample-data/**/watch-history.json
 !sample-data/**/search-history.json
+
+# any env file with secrets (.env.local, .env.production, ...); only the example may be committed
+.env.*
+!.env.example

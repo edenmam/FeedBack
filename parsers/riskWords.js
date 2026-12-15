@@ -79,9 +79,14 @@ const PREFIXES = ["", "ו", "ה", "ש", "ב", "ל", "מ", "כ"];
 // Returns the risky words found in a search or a message, as whole words only ("kmspico" is not "kms")
 // shortcut: no endings ("vapes", "מכוערות"); add those forms to the list when we see them
 function findRisks(text) {
-  if (!text) return [];
+  return RISK_WORDS.filter(w => hasWord(text, w.word));
+}
+
+// True if `word` (a word or a phrase) is in `text` as whole words, also with a Hebrew prefix letter
+function hasWord(text, word) {
+  if (!text) return false;
   const clean = " " + normalize(text) + " ";
-  return RISK_WORDS.filter(w => PREFIXES.some(p => clean.includes(" " + p + normalize(w.word) + " ")));
+  return PREFIXES.some(p => clean.includes(" " + p + normalize(word) + " "));
 }
 
 // Lower case, punctuation as spaces, one space between words: "Don't tell!!" -> "don t tell"
@@ -90,4 +95,4 @@ function normalize(s) {
   return s.toLowerCase().replace(/[.,!?;:"'’׳״()\-]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-if (typeof module !== "undefined") module.exports = { RISK_WORDS, findRisks };
+if (typeof module !== "undefined") module.exports = { RISK_WORDS, findRisks, hasWord };
