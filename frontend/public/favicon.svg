@@ -1,0 +1,22 @@
+<svg viewBox="80 50 380 420" xmlns="http://www.w3.org/2000/svg">
+ <defs>
+  <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".5" stop-color="#6366f1"/><stop offset="1" stop-color="#6366f1"/></linearGradient>
+  <linearGradient id="t2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6366f1"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#6366f1"/></linearGradient>
+  <linearGradient id="r2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6366f1"/><stop offset=".5" stop-color="#6366f1"/><stop offset="1" stop-color="#6366f1"/></linearGradient>
+ </defs>
+ <g fill="none" stroke-width="18" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M110 305 A165 165 0 0 1 248 92" stroke="url(#r2)"/>
+  <path d="M222 74 L262 94 L228 122" stroke="#6366f1"/>
+  <path d="M434 215 A165 165 0 0 1 310 420" stroke="url(#r2)"/>
+  <path d="M322 446 L284 426 L318 396" stroke="#6366f1"/>
+ </g>
+ <rect x="212" y="135" width="120" height="34" rx="17" fill="#6366f1" opacity=".38"/>
+ <rect x="212" y="347" width="120" height="34" rx="17" fill="#6366f1" opacity=".38"/>
+ <rect x="184" y="187" width="176" height="144" rx="36" fill="url(#g2)"/>
+ <path d="M248 228 L248 290 L302 259 Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
+ 
+ 
+ 
+ 
+ 
+</svg>

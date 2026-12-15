@@ -1,0 +1,144 @@
+// Instagram parser: the JSON files from Instagram's "Download your information" -> the common format in docs/contracts.md.
+// Instagram gives a folder of many small files, so this takes a list of them (parsed or as text), in any order.
+// Each file is recognised by the field names Instagram uses in code (impressions_history_videos_watched, searches_keyword, ...),
+// and values are read by position, not by label, because labels ("Author", "Time") are translated in other languages.
+// shortcut: built from Instagram's documented export format, not yet checked against a real export; test one before the demo
+
+// Instagram does not record watch time, so minutes are estimated like TikTok
+const SEC_PER_VIDEO = 24;
+
+function parseInstagram(files, child = {}, days = 7) {
+  // Accept one file or a list; files that arrived as text are turned into objects
+  const list = (Array.isArray(files) ? files : [files]).map(f => (typeof f === "string" ? JSON.parse(f) : f));
+
+  let watched = [], searches = [], messages = [];
+  let me = null; // the child's display name, to tell who sent each message
+  const threads = [];
+
+  for (const file of list) {
+    if (!file || typeof file !== "object") continue;
+    // Videos (reels) and posts the child saw
+    for (const key of ["impressions_history_videos_watched", "impressions_history_posts_seen"]) {
+      for (const row of file[key] || []) {
+        const time = rowTime(row);
+        if (time) watched.push({ time, link: null, title: null });
+      }
+    }
+    // Searches: words, accounts and hashtags
+    for (const key of ["searches_keyword", "searches_user", "searches_hashtag"]) {
+      for (const row of file[key] || []) {
+        const time = rowTime(row), text = rowText(row);
+        if (time && text) searches.push({ time, text });
+      }
+    }
+    // The child's own name, from personal_information.json
+    if (file.profile_user) me = fixText(rowValues(file.profile_user[0]).find(v => v.label === "Name" || v.label === "שם")?.value ?? me);
+    // A chat: message_1.json has participants and messages
+    if (Array.isArray(file.messages) && Array.isArray(file.participants)) threads.push(file);
+  }
+
+  // If the name was not in the files, the child is the one person who is in every chat
+  const names = threads.map(t => t.participants.map(p => fixText(p.name)));
+  if (!me && names.length > 1) me = names[0].find(n => names.every(ns => ns.includes(n))) || null;
+
+  for (const t of threads) {
+    const others = t.participants.map(p => fixText(p.name)).filter(n => n !== me);
+    const chat = fixText(t.title) || others.join(", ");
+    for (const m of t.messages) {
+      const text = fixText(m.content);
+      if (!m.timestamp_ms || !text) continue; // skip photos, likes and broken rows
+      const from = fixText(m.sender_name);
+      messages.push({ time: toIsraelTime(m.timestamp_ms), chat, from, fromChild: from === me, text });
+    }
+  }
+
+  // Oldest first, like the other parsers
+  const byTime = (a, b) => a.time.localeCompare(b.time);
+  watched.sort(byTime); searches.sort(byTime); messages.sort(byTime);
+
+  // Keep only the last week of the file, so the report is about one week
+  if (days) {
+    const from = firstDayToKeep([...watched, ...searches, ...messages], days);
+    watched = watched.filter(x => x.time >= from);
+    searches = searches.filter(x => x.time >= from);
+    messages = messages.filter(x => x.time >= from);
+  }
+
+  if (!watched.length && !searches.length && !messages.length) {
+    throw new Error("לא נמצאו נתונים בקבצים. האם אלה הקבצים מאינסטגרם, בפורמט JSON?");
+  }
+
+  // Night = 23:00 to 06:00. Day of week: 0 = Sunday ... 6 = Saturday
+  const isNight = h => h >= 23 || h < 6;
+  const hourOf = t => Number(t.slice(11, 13));
+  const dayOf = t => new Date(t.slice(0, 10) + "T00:00:00Z").getUTCDay();
+
+  // A 7 x 24 table: how many videos in each hour of each day (for the clock chart)
+  const hours = Array.from({ length: 7 }, () => Array(24).fill(0));
+  watched.forEach(w => hours[dayOf(w.time)][hourOf(w.time)]++);
+  const nightCount = watched.filter(w => isNight(hourOf(w.time))).length;
+
+  const stats = {
+    videos: watched.length,
+    minutes: Math.round(watched.length * SEC_PER_VIDEO / 60),
+    nightPercent: watched.length ? Math.round(nightCount / watched.length * 100) : 0,
+    minutesPerDay: hours.map(day => Math.round(day.reduce((a, b) => a + b, 0) * SEC_PER_VIDEO / 60)),
+    hours,
+  };
+
+  const allTimes = [...watched, ...searches, ...messages].map(x => x.time).sort();
+  const range = { from: allTimes[0].slice(0, 10), to: allTimes[allTimes.length - 1].slice(0, 10) };
+
+  return {
+    platform: "instagram",
+    child: { name: child.name || null, age: child.age != null ? Number(child.age) : null, gender: child.gender || null },
+    range,
+    settings: { screenTimeLimitMin: null }, // the export has no screen-time setting
+    stats,
+    watched,
+    searches,
+    messages,
+  };
+}
+
+// The values of one row, whatever their labels. Instagram writes rows in two shapes:
+// { string_map_data: { "Time": { timestamp }, "Search": { value } } } or { label_values: [{ label, value, timestamp_value }] }
+function rowValues(row) {
+  if (!row) return [];
+  if (row.string_map_data) return Object.entries(row.string_map_data).map(([label, v]) => ({ label, ...v }));
+  if (Array.isArray(row.label_values)) return row.label_values.map(v => ({ ...v, timestamp: v.timestamp ?? v.timestamp_value }));
+  return [];
+}
+const rowTime = row => {
+  const ts = rowValues(row).find(v => v.timestamp)?.timestamp ?? row?.timestamp;
+  return ts ? toIsraelTime(ts * 1000) : null;
+};
+const rowText = row => fixText(rowValues(row).find(v => typeof v.value === "string" && v.value)?.value ?? row?.title) || null;
+
+// Instagram saves Hebrew and emoji as broken text ("×©××××" instead of "שלום"): the UTF-8 bytes read as Latin-1.
+// This turns it back; text that is already fine is returned as is.
+function fixText(s) {
+  if (typeof s !== "string" || !/[\u0080-ÿ]/.test(s) || /[^\u0000-ÿ]/.test(s)) return s;
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(s, c => c.charCodeAt(0)));
+  } catch {
+    return s; // real Latin-1 text (like "café"), not broken
+  }
+}
+
+// Unix time in milliseconds -> "2026-12-09T20:47:12" in Israel time
+function toIsraelTime(ms) {
+  return new Date(ms).toLocaleString("sv-SE", { timeZone: "Asia/Jerusalem" }).replace(" ", "T");
+}
+
+// The first date of the last `days` days, ending on the latest date in the files (not today: the export may be a few days old)
+function firstDayToKeep(items, days) {
+  const latest = items.map(x => x.time).sort().at(-1);
+  if (!latest) return "";
+  const end = new Date(latest.slice(0, 10) + "T00:00:00Z");
+  end.setUTCDate(end.getUTCDate() - (days - 1));
+  return end.toISOString().slice(0, 10);
+}
+
+// Node uses module.exports; in the browser the function is available globally
+if (typeof module !== "undefined") module.exports = { parseInstagram };

@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react'
+import { analyzeExport, sampleReport } from './api/reportApi'
+import { ExportError } from './lib/readExport'
+import { loadKids, saveKids } from './lib/savedKids'
+import Guide from './screens/Guide'
+import Upload from './screens/Upload'
+import Loading from './screens/Loading'
+import Report from './screens/Report'
+
+const SAMPLE_FORM = { name: 'שירה', gender: 'f', age: '9', app: 'tiktok' }
+const toChild = (form) => ({ name: form.name.trim(), gender: form.gender, age: Number(form.age) })
+const newId = () => Math.random().toString(36).slice(2, 10)
+
+// Both reports at once: weekly, and monthly. For the sample, the monthly one is the fixture in mocks/report-month.json.
+async function buildReports({ file, child, platform }) {
+  const [week, month] = await Promise.all([
+    analyzeExport({ file, child, platform, period: 'week' }),
+    analyzeExport({ file, child, platform, period: 'month', fast: true }),
+  ])
+  return { week, month }
+}
+
+// Four screens, switched with simple state: guide → upload → loading → report.
+// The parent can have several children: each upload adds a child (or updates the child with the same name),
+// and the report has a menu to switch between them. Children and their reports are kept in this browser.
+export default function App() {
+  const [saved] = useState(() => {
+    const s = loadKids()
+    // #report with nothing saved yet: show the sample child, so the link always works in a demo
+    if (!s.kids.length && location.hash === '#report') {
+      const child = toChild(SAMPLE_FORM)
+      const reports = { week: sampleReport({ child, platform: 'tiktok' }), month: sampleReport({ child, platform: 'tiktok', period: 'month' }) }
+      return { kids: [{ id: 'sample', child, platform: 'tiktok', fromFile: false, reports }], activeId: 'sample' }
+    }
+    return s
+  })
+  const [kids, setKids] = useState(saved.kids)
+  const [activeId, setActiveId] = useState(saved.activeId)
+  // a #guide / #upload / #report link opens that screen directly; with saved children, the app opens on the report
+  const [screen, setScreen] = useState(() => {
+    const hash = location.hash.slice(1)
+    if (['guide', 'upload', 'report'].includes(hash)) return hash
+    return saved.kids.length ? 'report' : 'guide'
+  })
+  const [form, setForm] = useState(SAMPLE_FORM)
+  const [period, setPeriod] = useState('week')
+  const [error, setError] = useState(null)
+
+  useEffect(() => saveKids(kids, activeId), [kids, activeId])
+
+  const go = (s) => { setScreen(s); history.replaceState(null, '', s === 'loading' ? '#upload' : `#${s}`); window.scrollTo(0, 0) }
+
+  const start = async (file, platform) => {
+    const child = toChild(form)
+    const same = kids.find((k) => k.child.name === child.name) // the same name updates that child
+    setError(null)
+    go('loading')
+    try {
+      const reports = await buildReports({ file, child, platform: platform || form.app })
+      const kid = { id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports }
+      setKids((ks) => (same ? ks.map((k) => (k.id === same.id ? kid : k)) : [...ks, kid]))
+      setActiveId(kid.id)
+      setPeriod('week')
+      go('report')
+    } catch (e) {
+      setError(e)
+    }
+  }
+
+  const active = kids.find((k) => k.id === activeId) ?? kids[0]
+  // "new report" for the same child: the form keeps their details; "add a child": an empty form
+  const uploadFor = (kid) => {
+    setForm(kid ? { name: kid.child.name, gender: kid.child.gender, age: String(kid.child.age || 9), app: kid.platform } : { ...form, name: '' })
+    go('upload')
+  }
+  const remove = (id) => {
+    const left = kids.filter((k) => k.id !== id)
+    setKids(left)
+    if (id === active?.id) setActiveId(left[0]?.id ?? null)
+    if (!left.length) go('guide')
+  }
+
+  if (screen === 'upload')
+    return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} />
+  if (screen === 'loading')
+    return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
+  if (screen === 'report' && active)
+    return (
+      <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onRemove={remove}
+        onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} />
+    )
+  return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
+}
