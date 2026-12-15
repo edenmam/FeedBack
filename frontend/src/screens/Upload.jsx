@@ -28,7 +28,7 @@ export default function Upload({ form, onForm, onFile, onSample, onBack, onRepor
     setFound({ state: 'checking' })
     try {
       const app = await detectExport(f)
-      setFound(app ? { state: app === 'instagram' ? 'error' : 'ok', app, message: app === 'instagram' ? 'זה קובץ מאינסטגרם. עדיין אין לנו תמיכה בו, אפשר להעלות קובץ מטיקטוק או מיוטיוב.' : '' }
+      setFound(app ? { state: 'ok', app, message: '' }
         : { state: 'error', message: 'לא זיהינו מאיזו אפליקציה הקובץ. בטיקטוק בוחרים JSON, וביוטיוב מורידים את היסטוריית הצפייה.' })
     } catch (e) {
       setFound({ state: 'error', message: e.message })

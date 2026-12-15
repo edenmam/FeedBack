@@ -3,11 +3,13 @@
 import { strFromU8, unzipSync } from 'fflate'
 import tiktokSrc from '../../../parsers/tiktok.js?raw'
 import youtubeSrc from '../../../parsers/youtube.js?raw'
+import instagramSrc from '../../../parsers/instagram.js?raw'
 
 // The parsers are plain scripts (Node require / browser global), so load them as text and take their main function
 const load = (src, name) => new Function(`${src}\nreturn ${name}`)()
 const parseTikTok = load(tiktokSrc, 'parseTikTok')
 const parseYouTube = load(youtubeSrc, 'parseYouTube')
+const parseInstagram = load(instagramSrc, 'parseInstagram')
 
 // An error whose message is meant for the parent
 export class ExportError extends Error {}
@@ -18,7 +20,6 @@ const MSG = {
   zip: 'לא הצלחנו לפתוח את קובץ ה-ZIP. אולי ההורדה לא הסתיימה? נסו להוריד אותו שוב.',
   json: 'לא הצלחנו לקרוא את הקובץ. ודאו שבחרתם בפורמט JSON כשביקשתם את הנתונים.',
   unknown: 'בקובץ הזה אין את הנתונים שאנחנו צריכים. בטיקטוק בוחרים JSON, וביוטיוב מורידים את היסטוריית הצפייה.',
-  instagram: 'זיהינו קובץ מאינסטגרם, אבל עדיין אין לנו תמיכה בו. אפשר להעלות קובץ מטיקטוק או מיוטיוב.',
   noData: 'לא מצאנו בקובץ צפיות או חיפושים מהתקופה האחרונה.',
 }
 
@@ -35,7 +36,10 @@ async function jsonFiles(file) {
     return Object.entries(entries).map(([path, data]) => ({ path: path.toLowerCase(), text: strFromU8(data) }))
   }
   if (!file.name.toLowerCase().endsWith('.json')) throw new ExportError(MSG.type)
-  return [{ path: file.name.toLowerCase(), text: strFromU8(buf) }]
+  const text = strFromU8(buf)
+  // A broken JSON (a download that stopped half way) is a broken file, not an unknown app
+  if (tryJson(text) === undefined) throw new ExportError(MSG.json)
+  return [{ path: file.name.toLowerCase(), text }]
 }
 
 // What is inside, decided by the data itself (field names and links), not by the file name or the app's language:
@@ -85,6 +89,7 @@ export async function readExport(file, child, days = 7) {
     if (!found.watch) throw new ExportError('מצאנו רק את היסטוריית החיפוש מיוטיוב. צריך גם את היסטוריית הצפייה (watch-history).')
     return run(() => parseYouTube(JSON.parse(found.watch.text), found.search ? JSON.parse(found.search.text) : [], child, days))
   }
-  if (found.platform === 'instagram') throw new ExportError(MSG.instagram)
-  throw new ExportError(files.some((f) => tryJson(f.text) === undefined) && files.length === 1 ? MSG.json : MSG.unknown)
+  // Instagram is many small files: the parser picks the ones it knows and skips the rest
+  if (found.platform === 'instagram') return run(() => parseInstagram(files.map((f) => f.text), child, days))
+  throw new ExportError(MSG.unknown)
 }
