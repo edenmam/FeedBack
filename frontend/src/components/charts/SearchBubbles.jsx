@@ -58,13 +58,12 @@ export default function SearchBubbles({ searches = [] }) {
       <g>
         <title>{`${p.text}: ${p.count} חיפושים`}</title>
         <circle cx={cx} cy={cy} r={r} fill={fill(p)} opacity={p.level === 'red' ? 0.95 : 0.85} />
-        {fs >= 6.5 && (
-          <text x={cx} textAnchor="middle" fill="#fff" fontSize={fs} fontWeight={800}>
-            {lines.map((l, i) => (
-              <tspan key={i} x={cx} y={cy + (i - (lines.length - 1) / 2) * fs * 1.1} dominantBaseline="middle">{l}</tspan>
-            ))}
-          </text>
-        )}
+        {/* one <text> per line, not <tspan>s: Safari on iPhone flips Hebrew inside positioned tspans.
+            plaintext = each line takes its own direction, so Hebrew reads right-to-left and English left-to-right */}
+        {fs >= 6.5 && lines.map((l, i) => (
+          <text key={i} x={cx} y={cy + (i - (lines.length - 1) / 2) * fs * 1.1} dominantBaseline="middle" textAnchor="middle"
+            direction="rtl" unicodeBidi="plaintext" fill="#fff" fontSize={fs} fontWeight={800}>{l}</text>
+        ))}
       </g>
     )
   }
