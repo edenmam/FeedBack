@@ -12,6 +12,7 @@ import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
 import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
+import { weeklyTip } from '../lib/weeklyTip'
 
 const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
 
@@ -86,6 +87,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   )
 
   const w = words(r.child)
+  const tip = weeklyTip(Number(kid.child.age) || 9)
   const st = r.stats || {}
   // the parent's own limit and words to follow (settings screen) win over the export's
   const limit = kid.prefs?.limitMin ?? r.settings?.screenTimeLimitMin ?? null
@@ -231,6 +233,16 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                 sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : `דקות צפייה בכל יום ${P.inThe}`} />
               <MinutesPerDay minutesPerDay={st.minutesPerDay} daily={st.daily} limit={limit} />
             </div>
+          </div>
+        </Section>
+
+        {/* 5. weekly tip: changes every Sunday, even without a new report */}
+        <Section kicker="טיפ השבוע" title={`רעיון לשבוע הזה${kid.child.age ? `, לגיל ${kid.child.age}` : ''}`}>
+          <div className="card mt-3 grid gap-4 md:grid-cols-2">
+            <p className="text-[17px] leading-relaxed"><span aria-hidden="true">💡 </span>{tip.tip}</p>
+            <p className="rounded-[14px] bg-[#efeafd] p-4 text-[17px] leading-relaxed">
+              <b className="mb-1 block text-ind">שאלה לפתוח שיחה</b>"{tip.ask}"
+            </p>
           </div>
         </Section>
       </main>
