@@ -60,7 +60,7 @@ function PeriodSwitch({ period, onPeriod, canMonth }) {
   )
 }
 
-export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, onRemove, onNew }) {
+export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, onRemove, onNew, onHelp, onSettings }) {
   const isSample = !kid.fromFile
   const r = kid.reports?.[period] || kid.reports?.week
   const P = PERIODS[r?.period || period]
@@ -87,7 +87,11 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
 
   const w = words(r.child)
   const st = r.stats || {}
-  const limit = r.settings?.screenTimeLimitMin ?? null
+  // the parent's own limit and words to follow (settings screen) win over the export's
+  const limit = kid.prefs?.limitMin ?? r.settings?.screenTimeLimitMin ?? null
+  const follow = (kid.prefs?.words || []).map((x) => x.toLowerCase())
+  const searches = (r.searches || []).map((s) =>
+    (!s.level || s.level === 'green') && follow.some((x) => s.text.toLowerCase().includes(x)) ? { ...s, level: 'yellow' } : s)
   const hours = (st.minutes || 0) / 60
   const days = st.daily?.length || 7
   const goal = limit ? (limit * days) / 60 : null
@@ -195,8 +199,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
               <div className="mt-5"><TrafficBar split={split} /></div>
             </div>
             <div className="card lg:col-span-5">
-              <CardTitle title={w.searched} sub="בועה גדולה = חיפוש שחזר יותר פעמים · אדום = מסוכן" />
-              <SearchBubbles searches={r.searches} />
+              <CardTitle title={w.searched} sub={`בועה גדולה = חיפוש שחזר יותר פעמים · אדום = מסוכן${follow.length ? ' · כתום = מילה למעקב' : ''}`} />
+              <SearchBubbles searches={searches} />
             </div>
             <div className="grid items-start gap-2.5 md:grid-cols-2 lg:col-span-12">
               {columns.map((col, i) => <div key={i} className="flex flex-col gap-2.5">{col.map(row)}</div>)}
@@ -237,6 +241,10 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <h2 className="text-[clamp(20px,2.4vw,26px)] font-extrabold">רוצים לבדוק תקופה נוספת?</h2>
             <p className="text-sub">מעלים קובץ חדש ומקבלים דוח מעודכן.</p>
             <Button onClick={onNew} className="w-full sm:w-auto">דוח חדש ←</Button>
+            <div className="mt-2 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
+              <Button variant="ghost" onClick={onSettings}>⚙️ הגדרות של {w.name}</Button>
+              <Button variant="ghost" onClick={onHelp}>🆘 משהו מדאיג? עזרה ומוקד 105</Button>
+            </div>
             <img src="/logo.png" alt="FeedBack" className="mt-6 h-7 w-auto" />
           </div>
         </Page>
