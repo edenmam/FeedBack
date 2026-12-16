@@ -6,6 +6,8 @@ import Guide from './screens/Guide'
 import Upload from './screens/Upload'
 import Loading from './screens/Loading'
 import Report from './screens/Report'
+import Help from './screens/Help'
+import Settings from './screens/Settings'
 
 const SAMPLE_FORM = { name: 'שירה', gender: 'f', age: '9', app: 'tiktok' }
 const toChild = (form) => ({ name: form.name.trim(), gender: form.gender, age: Number(form.age) })
@@ -39,7 +41,7 @@ export default function App() {
   // a #guide / #upload / #report link opens that screen directly; with saved children, the app opens on the report
   const [screen, setScreen] = useState(() => {
     const hash = location.hash.slice(1)
-    if (['guide', 'upload', 'report'].includes(hash)) return hash
+    if (['guide', 'upload', 'report', 'help', 'settings'].includes(hash)) return hash
     return saved.kids.length ? 'report' : 'guide'
   })
   const [form, setForm] = useState(SAMPLE_FORM)
@@ -80,6 +82,17 @@ export default function App() {
     if (!left.length) go('guide')
   }
 
+  // settings change the child (also inside the saved reports, which show the age) and the child's prefs
+  const saveSettings = ({ child, prefs }) => {
+    const withChild = (rep) => rep && { ...rep, child: { ...rep.child, ...child } }
+    setKids((ks) => ks.map((k) => (k.id === active.id
+      ? { ...k, child, prefs, reports: { week: withChild(k.reports?.week), month: withChild(k.reports?.month) } }
+      : k)))
+    go('report')
+  }
+
+  if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
+  if (screen === 'settings' && active) return <Settings key={active.id} kid={active} onSave={saveSettings} onBack={() => go('report')} />
   if (screen === 'upload')
     return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} />
   if (screen === 'loading')
@@ -87,7 +100,7 @@ export default function App() {
   if (screen === 'report' && active)
     return (
       <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onRemove={remove}
-        onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} />
+        onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} onSettings={() => go('settings')} />
     )
   return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
 }
