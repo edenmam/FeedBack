@@ -2,7 +2,7 @@
 // with word lists and simple rules instead of AI. It runs in the browser, so nothing leaves the parent's phone.
 // The rules do the numbers, searches and topics. The AI reads the messages (`forAI`), where word lists miss the most.
 // Run the tests: node --test parsers
-const lib = typeof require !== "undefined" ? { ...require("./riskWords"), ...require("./topics") } : globalThis;
+const lib = typeof require !== "undefined" ? { ...require("./riskWords"), ...require("./topics"), ...require("./patterns") } : globalThis;
 
 // ---------- Word lists for messages ----------
 
@@ -325,7 +325,8 @@ function analyzeWeek(parsed) {
     safetyScore,
     topics,
     searches: rated.slice(0, 14).map(({ text, count, level: l }) => ({ text, count, level: l })),
-    alerts: all.slice(0, 4).map(({ short, topic, ...a }) => a),
+    alerts: all.slice(0, 4).map(({ short, ...a }) => a), // topic stays: trends.js counts it across weeks
+    patterns: lib.patternsOf(parsed), // most watched authors, contacts, longest session, nights
     areas,
     // For the AI: the messages (all but the harmless ones), the searches the lists do not know, and what the rules
     // already found, so the AI can confirm or correct it. null = nothing to send, no AI call at all.

@@ -5,16 +5,7 @@
 import mockReport from '../mocks/report.json'
 import mockMonth from '../mocks/report-month.json' // monthly fixture, made by sample-data/make-month-sample.js
 import { readExport } from '../lib/readExport'
-import riskSrc from '../../../parsers/riskWords.js?raw'
-import topicsSrc from '../../../parsers/topics.js?raw'
-import analyzeSrc from '../../../parsers/analyze.js?raw'
-
-// The parsers are plain scripts (Node require / browser global), so load them as text. topics.js and analyze.js
-// read their helpers from globalThis in the browser, so put them there first.
-const load = (src, names) => new Function(`${src}\nreturn ${names}`)()
-Object.assign(globalThis, load(riskSrc, '{ hasWord, findRisks }'))
-Object.assign(globalThis, load(topicsSrc, '{ classifyTitle, summarizeTopics }'))
-const analyzeWeek = load(analyzeSrc, 'analyzeWeek')
+import { analyzeWeek } from '../lib/parsers'
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const copy = (o) => JSON.parse(JSON.stringify(o))

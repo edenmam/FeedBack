@@ -21,7 +21,7 @@ function parseInstagram(files, child = {}, days = 7) {
     for (const key of ["impressions_history_videos_watched", "impressions_history_posts_seen"]) {
       for (const row of file[key] || []) {
         const time = rowTime(row);
-        if (time) watched.push({ time, link: null, title: null });
+        if (time) watched.push({ time, link: null, title: null, author: rowText(row) }); // author: the account that posted it
       }
     }
     // Searches: words, accounts and hashtags

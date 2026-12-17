@@ -12,7 +12,8 @@ import WeeksChart from '../components/charts/WeeksChart'
 import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
-import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
+import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
+import { trendsOf } from '../lib/parsers'
 import { weeklyTip } from '../lib/weeklyTip'
 
 const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
@@ -90,6 +91,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
 
   const w = words(r.child)
   const tip = weeklyTip(Number(kid.child.age) || 9)
+  const trends = trendsOf(kid.history || []) // a few weeks only, cheap enough to count on every render
+  const pat = r?.patterns // only reports built from a file have patterns
   const st = r.stats || {}
   // the parent's own limit and words to follow (settings screen) win over the export's
   const limit = kid.prefs?.limitMin ?? r.settings?.screenTimeLimitMin ?? null
@@ -269,7 +272,61 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
           </div>
         </Section>
 
-        {/* 5. weekly tip: changes every Sunday, even without a new report */}
+        {/* 5. patterns in the raw data and trends across saved weeks: counted on the device, no AI */}
+        {(trends.length > 0 || pat) && (
+          <Section kicker="דפוסים ומגמות" title="מה בולט לאורך זמן" lead="נספר מהקובץ ומהשבועות הקודמים ששמרתם, כאן במכשיר.">
+            <div className="mt-3 grid gap-4 lg:grid-cols-12">
+              {trends.length > 0 && (
+                <div className="card lg:col-span-12">
+                  <CardTitle title="מה השתנה לאורך השבועות" sub={`לפי ${kid.history.length} השבועות שהעליתם`} />
+                  <ul className="mt-2 grid gap-2">
+                    {trends.map((t) => (
+                      <li key={t.text} className="flex items-start gap-2.5 text-[16px] leading-relaxed">
+                        <span aria-hidden="true" className="mt-2 size-2.5 shrink-0 rounded-full" style={{ background: level(t.level).color }} />
+                        <span><span className="sr-only">{level(t.level).label}: </span>{t.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {pat?.authors?.length > 0 && (
+                <div className="card lg:col-span-4">
+                  <CardTitle title={r.platform === 'instagram' ? 'החשבונות הכי נצפים' : 'הערוצים הכי נצפים'} sub="כמה סרטונים מכל אחד" />
+                  <ol className="mt-2 grid gap-1.5">
+                    {pat.authors.map((a) => (
+                      <li key={a.name} className="flex justify-between gap-3 text-[15px]">
+                        <bdi className={a.level === 'green' ? '' : 'font-bold text-[#b45309]'}>{a.name}{a.level === 'green' ? '' : ' · לשים לב'}</bdi>
+                        <span className="text-sub">{a.count} ({a.percent}%)</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {pat?.contacts?.length > 0 && (
+                <div className="card lg:col-span-4">
+                  <CardTitle title={`מי כתב ל${w.name} הכי הרבה`} sub="מספר ההודעות מכל אחד" />
+                  <ol className="mt-2 grid gap-1.5">
+                    {pat.contacts.map((c) => (
+                      <li key={c.name} className="flex justify-between gap-3 text-[15px]"><bdi>{c.name}</bdi><span className="text-sub">{c.messages}</span></li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {pat?.longestSession && (
+                <div className="card lg:col-span-4">
+                  <CardTitle title="הרגלי צפייה" sub={`מתוך כל ${P.this}`} />
+                  <ul className="mt-2 grid gap-2 text-[15px] leading-relaxed">
+                    <li>הרצף הכי ארוך: <b>{pat.longestSession.minutes} דקות</b> ({pat.longestSession.videos} סרטונים בלי הפסקה), ב{fmtDate(pat.longestSession.start.slice(0, 10))}.</li>
+                    {pat.busiestHour !== null && <li>השעה הכי עמוסה: <b>{pat.busiestHour}:00</b>.</li>}
+                    <li>לילות עם צפייה אחרי 23:00: <b>{pat.lateNights}</b>.</li>
+                  </ul>
+                </div>
+              )}
+            </div>
+          </Section>
+        )}
+
+        {/* 6. weekly tip: changes every Sunday, even without a new report */}
         <Section kicker="טיפ השבוע" title={`רעיון לשבוע הזה${kid.child.age ? `, לגיל ${kid.child.age}` : ''}`}>
           <div className="card mt-3 grid gap-4 md:grid-cols-2">
             <p className="text-[17px] leading-relaxed"><span aria-hidden="true">💡 </span>{tip.tip}</p>

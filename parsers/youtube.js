@@ -18,6 +18,7 @@ function parseYouTube(watchData, searchData = [], child = {}, days = 7) {
       time: toIsraelTime(v.time),
       link: v.titleUrl || null,
       title: v.titleUrl ? v.title.replace(WATCHED_PREFIX, "") : null, // removed videos have no link and no real title
+      author: v.subtitles?.[0]?.name || null, // the channel
     }))
     .reverse(); // Takeout lists newest first
 
