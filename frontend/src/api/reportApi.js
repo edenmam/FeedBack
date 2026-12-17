@@ -4,6 +4,7 @@
 // When the AI server is ready (#7), it gets only analysis.forAI: the few flagged items, or nothing at all.
 import mockReport from '../mocks/report.json'
 import mockMonth from '../mocks/report-month.json' // monthly fixture, made by sample-data/make-month-sample.js
+import sampleWeek from '../../../docs/parsed-example.json' // the sample week, parsed (שירה, 9)
 import { readExport } from '../lib/readExport'
 import { analyzeWeek } from '../lib/parsers'
 
@@ -24,10 +25,31 @@ function dailyMinutes(parsed) {
   return out
 }
 
-// The sample report, straight away (no file to read)
+// A parsed export (contract 1) -> the report (contract 2), by the local analysis
+function fromParsed(parsed, child, period) {
+  const { forAI, ...analysis } = analyzeWeek(parsed) // eslint-disable-line no-unused-vars -- forAI is for the AI server (#7)
+  return {
+    ...analysis, // summary, safetyScore, topics, searches, alerts, areas, patterns
+    period,
+    platform: parsed.platform,
+    child: { ...mockReport.child, ...child },
+    range: parsed.range,
+    settings: parsed.settings,
+    stats: { ...parsed.stats, messages: parsed.messages.length, daily: dailyMinutes(parsed) },
+  }
+}
+
+// The sample report, straight away (no file to read). The week runs the same analysis as an upload, on the sample
+// week (docs/parsed-example.json), so the demo shows everything a real file shows.
+// shortcut: the month is still the fixed fixture; build it from sample-data/age9-month if the demo needs month patterns
 export function sampleReport({ child, platform, period = 'week' }) {
-  const base = copy(period === 'month' ? mockMonth : mockReport)
-  return { ...base, period, platform: platform || base.platform, child: { ...base.child, ...child } }
+  if (period === 'month') {
+    const base = copy(mockMonth)
+    return { ...base, period, platform: platform || base.platform, child: { ...base.child, ...child } }
+  }
+  const parsed = copy(sampleWeek)
+  parsed.child = { ...parsed.child, ...child }
+  return fromParsed(parsed, child, period)
 }
 
 // Build one report. `file` null = the sample report (week: mocks/report.json, month: mocks/report-month.json).
@@ -40,15 +62,5 @@ export async function analyzeExport({ file, child, platform, period = 'week', fa
 
   // keep the loading steps readable the first time; switching week/month later is quick
   const [parsed] = await Promise.all([readExport(file, child, PERIOD_DAYS[period]), wait(fast ? 250 : 2400)])
-  const { forAI, ...analysis } = analyzeWeek(parsed) // eslint-disable-line no-unused-vars -- forAI is for the AI server (#7)
-  return {
-    ...analysis, // summary, safetyScore, topics, searches, alerts, areas
-    period,
-    platform: parsed.platform,
-    child: { ...mockReport.child, ...child },
-    range: parsed.range,
-    settings: parsed.settings,
-    stats: { ...parsed.stats, messages: parsed.messages.length, daily: dailyMinutes(parsed) },
-    fromFile: true, // the report says it was built from the parent's file
-  }
+  return { ...fromParsed(parsed, child, period), fromFile: true } // the report says it was built from the parent's file
 }

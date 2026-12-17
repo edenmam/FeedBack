@@ -78,7 +78,7 @@ const TOPIC_INFO = {
 // ---------- Small helpers ----------
 
 const RANK = { red: 0, yellow: 1, green: 2 };
-const TYPE_RANK = { message: 0, search: 1, night: 2, limit: 3 };
+const TYPE_RANK = { message: 0, comment: 1, search: 2, night: 3, limit: 4 };
 // among alerts of the same level and type, the more dangerous topic first
 const TOPIC_RANK = ["selfharm", "stranger", "sexual", "challenge", "bullying", "diet", "personal", "drugs", "scam", "scary"];
 const topicRank = t => (TOPIC_RANK.includes(t) ? TOPIC_RANK.indexOf(t) : TOPIC_RANK.length);
@@ -208,6 +208,48 @@ function searchAlerts(rated, g) {
   });
 }
 
+// ---------- Comments the child wrote ----------
+
+// What a comment was about, by the risk word's topic
+const COMMENT_ABOUT = { diet: "דיאטה ורזון", challenge: "אתגר מסוכן", scam: "מטבעות בחינם", selfharm: "פגיעה עצמית", sexual: "תוכן מיני",
+  drugs: "וייפ או סמים", scary: "תוכן מפחיד", bullying: "העלבות", stranger: "סודות", personal: "פרטים אישיים" };
+
+// A comment says what the child thinks, not only what they saw. A topic that already has a search alert gets the comment
+// as more evidence (and as its quote); any other topic gets an alert of its own.
+function commentAlerts(comments, searchAlertList, g) {
+  const wrote = g.f ? "כתבה" : "כתב";
+  const byTopic = new Map();
+  for (const c of comments) {
+    const risks = lib.findRisks(c.text);
+    if (!risks.length) continue;
+    const t = byTopic.get(risks[0].topic) || [];
+    t.push({ ...c, risks });
+    byTopic.set(risks[0].topic, t);
+  }
+  const own = [];
+  for (const [topic, list] of byTopic) {
+    const top = list.find(c => isNight(c.time)) || list[0];
+    const when = isNight(top.time) ? ` בשעה ${top.time.slice(11, 16)}` : "";
+    const quote = { quote: top.text, highlight: inQuote(top.text, top.risks.map(r => r.word)) };
+    const same = searchAlertList.find(a => a.topic === topic);
+    if (same) {
+      Object.assign(same, quote, { detail: `${same.detail} ${g.name} גם ${wrote} תגובה${when}: "${top.text}".` });
+      continue;
+    }
+    const about = COMMENT_ABOUT[topic] || "נושא רגיש";
+    const red = topic === "selfharm" || top.risks.some(r => r.level === "red");
+    own.push({
+      level: red ? "red" : "yellow", type: "comment", topic, short: `תגובה על ${about}`,
+      title: `${g.name} ${wrote} תגובה על ${about}`,
+      detail: `${list.length === 1 ? "תגובה אחת" : `${list.length} תגובות`} השבוע${when ? `, אחת מהן${when}` : ""}.`,
+      ...quote, from: null,
+      why: (SEARCH_ALERTS[topic] || SEARCH_ALERTS.personal).why,
+      suggestion: topic === "selfharm" ? SEARCH_ALERTS.selfharm.say(g) : `"ראיתי תגובה שכתבת על ${about}. ${g.lets} נדבר על מה שראית שם?"`,
+    });
+  }
+  return own;
+}
+
 // ---------- Screen time and night ----------
 
 function usageAlerts(parsed, g, limit) {
@@ -292,7 +334,9 @@ function analyzeWeek(parsed) {
 
   const rated = rateSearches(parsed.searches);
   const usage = usageAlerts(parsed, g, limit);
-  const all = [...messageAlerts, ...searchAlerts(rated, g), ...usage.alerts]
+  const searchAlertList = searchAlerts(rated, g);
+  const comments = parsed.comments || [];
+  const all = [...messageAlerts, ...commentAlerts(comments, searchAlertList, g), ...searchAlertList, ...usage.alerts]
     .sort((a, b) => RANK[a.level] - RANK[b.level] || TYPE_RANK[a.type] - TYPE_RANK[b.type] || topicRank(a.topic) - topicRank(b.topic));
 
   // a topic turns red when its searches got a red alert (3 diet searches, a deadly challenge)
@@ -302,9 +346,10 @@ function analyzeWeek(parsed) {
   const level = type => worst(all.filter(a => a.type === type).map(a => a.level));
   const score = l => (l === "red" ? 85 : l === "yellow" ? 50 : 10);
   const yellowTopics = topics.filter(t => t.level !== "green").reduce((n, t) => n + t.percent, 0);
+  const contentLevel = worst([level("search"), level("comment")]); // what the child sought and wrote
   const areas = {
     messages: clamp(score(level("message")) + 5 * Math.max(0, messageAlerts.filter(a => a.level === "red").length - 1)),
-    content: level("search") === "green" ? clamp(10 + yellowTopics) : clamp(score(level("search")) + 5 * Math.max(0, all.filter(a => a.type === "search").length - 1)),
+    content: contentLevel === "green" ? clamp(10 + yellowTopics) : clamp(score(contentLevel) + 5 * Math.max(0, all.filter(a => a.type === "search" || a.type === "comment").length - 1)),
     sleep: clamp(10 + parsed.stats.nightPercent * 4),
     screenTime: usage.avg <= limit ? clamp((usage.avg / limit) * 40) : clamp(50 + (usage.avg / limit - 1) * 100),
   };
@@ -320,6 +365,7 @@ function analyzeWeek(parsed) {
 
   // searches the word lists know nothing about: neither risky nor in a known topic
   const unknownSearches = rated.filter(s => s.level === "green" && lib.classifyTitle(s.text).name === "אחר").map(s => s.text);
+  const aiComments = comments.map(c => c.text).filter(t => !isHarmless(t));
   return {
     summary,
     safetyScore,
@@ -330,11 +376,12 @@ function analyzeWeek(parsed) {
     areas,
     // For the AI: the messages (all but the harmless ones), the searches the lists do not know, and what the rules
     // already found, so the AI can confirm or correct it. null = nothing to send, no AI call at all.
-    forAI: forAIChats.length || unknownSearches.length
+    forAI: forAIChats.length || unknownSearches.length || aiComments.length
       ? {
         child: { age: parsed.child?.age ?? null, gender: parsed.child?.gender ?? null },
         chats: forAIChats,
         searches: unknownSearches,
+        comments: aiComments, // the child's own comments, all but the harmless ones
         found: messageAlerts.map(a => ({ level: a.level, title: a.title, from: a.from })),
       }
       : null,

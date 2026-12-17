@@ -10,7 +10,7 @@ const r = analyzeWeek(week);
 
 // a week with only the given messages and nothing else risky
 const chat = (...lines) => analyzeWeek({
-  ...week, searches: [], stats: { ...week.stats, nightPercent: 0, minutes: 300, minutesPerDay: [40, 40, 40, 40, 40, 50, 50] },
+  ...week, searches: [], comments: [], stats: { ...week.stats, nightPercent: 0, minutes: 300, minutesPerDay: [40, 40, 40, 40, 40, 50, 50] },
   messages: lines.map(([from, text], i) => ({ time: `2026-12-05T1${i}:00:00`, chat: "c", from, fromChild: from === "child", text })),
 });
 
@@ -69,7 +69,7 @@ test("the AI gets the messages, not the watch list or the numbers", () => {
 
 test("harmless messages and family chats are not sent", () => {
   assert.equal(chat(["maya", "חחחח 😂"], ["child", "כן"]).forAI, null);
-  const fam = analyzeWeek({ ...week, searches: [], settings: { family: ["Mom_Rachel"] },
+  const fam = analyzeWeek({ ...week, searches: [], comments: [], settings: { family: ["Mom_Rachel"] },
     messages: [{ time: "2026-12-05T10:00:00", chat: "mom", from: "mom_rachel", fromChild: false, text: "אני אוספת אותך מהחוג היום" }] });
   assert.equal(fam.forAI, null);
 });
@@ -88,4 +88,17 @@ test("a boy gets the male forms", () => {
   const m = analyzeWeek({ ...week, child: { name: "דני", age: 12, gender: "m" } });
   assert.match(m.alerts[0].detail, /ביקש ממנו/);
   assert.match(m.alerts[0].suggestion, /אתה לא מכיר/);
+});
+
+test("a risky comment joins the search alert on the same topic, at night it says when", () => {
+  const diet = analyzeWeek(week).alerts.find(a => a.topic === "diet");
+  assert.match(diet.detail, /שירה גם כתבה תגובה בשעה 00:15/);
+  assert.equal(diet.quote, "איך את כל כך רזה?? אני רוצה להיות כמוך");
+});
+
+test("a risky comment with no search on its topic gets its own alert; the AI gets the comments", () => {
+  const r = analyzeWeek({ ...week, searches: [], messages: [], comments: [{ time: "2026-12-06T16:00:00", text: "יש לכם וייפ?" }] });
+  const a = r.alerts.find(x => x.type === "comment");
+  assert.equal(a.title, "שירה כתבה תגובה על וייפ או סמים");
+  assert.deepEqual(r.forAI.comments, ["יש לכם וייפ?"]);
 });

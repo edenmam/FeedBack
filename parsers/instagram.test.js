@@ -6,7 +6,7 @@ const files = fs.readdirSync(dir).map(f => require(path.join(dir, f)));
 const out = parseInstagram(files, { name: "שירה", age: 9, gender: "f" });
 
 test("has every field of the contract (docs/contracts.md)", () => {
-  assert.deepEqual(Object.keys(out).sort(), ["child", "messages", "platform", "range", "searches", "settings", "stats", "watched"]);
+  assert.deepEqual(Object.keys(out).sort(), ["child", "comments", "likes", "messages", "platform", "range", "searches", "settings", "stats", "watched"]);
   assert.equal(out.platform, "instagram");
   assert.deepEqual(out.child, { name: "שירה", age: 9, gender: "f" });
   assert.deepEqual(out.range, { from: "2026-12-03", to: "2026-12-09" });
@@ -56,4 +56,15 @@ test("keeps only the last week, and bad files give a clear error", () => {
   assert.equal(parseInstagram(old).searches.length, out.searches.length);
   assert.throws(() => parseInstagram([{}]), /לא נמצאו נתונים/);
   assert.throws(() => parseInstagram("{ broken json"), SyntaxError);
+});
+
+test("likes keep the account; comments come from a bare list of rows", () => {
+  const ts = 1765303200; // 2025-12-09 20:00 Israel time
+  const out = parseInstagram([
+    { impressions_history_videos_watched: [{ string_map_data: { Author: { value: "a" }, Time: { timestamp: ts } } }] },
+    { likes_media_likes: [{ title: "fit.teen.diet", string_list_data: [{ href: "x", value: "👍", timestamp: ts }] }] },
+    [{ string_map_data: { Comment: { value: "איך את כל כך רזה" }, "Media Owner": { value: "fit.teen.diet" }, Time: { timestamp: ts } } }],
+  ]);
+  assert.deepEqual(out.likes, [{ time: "2025-12-09T20:00:00", author: "fit.teen.diet" }]);
+  assert.deepEqual(out.comments, [{ time: "2025-12-09T20:00:00", text: "איך את כל כך רזה" }]);
 });

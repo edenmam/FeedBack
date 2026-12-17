@@ -1,6 +1,6 @@
 import { level } from '../lib/report'
 
-const TYPE = { message: 'הודעה', search: 'חיפוש', night: 'לילה', limit: 'זמן מסך' }
+const TYPE = { message: 'הודעה', comment: 'תגובה', search: 'חיפוש', night: 'לילה', limit: 'זמן מסך' }
 
 // "Why is this risky?" (#17): a short reason by alert type (the AI can send its own as alert.why), and where to turn
 const WHY = {

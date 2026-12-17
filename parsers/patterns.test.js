@@ -23,6 +23,7 @@ test("TikTok has no authors, but has contacts, sessions and nights", () => {
   assert.deepEqual(p.contacts.slice(0, 2).map(c => c.name), ["model.agency_il", "maya.bff"]);
   assert.ok(p.longestSession.minutes > 0);
   assert.ok(p.lateNights >= 1);
+  assert.deepEqual([p.likes.count, p.likes.night, p.comments], [157, 15, 3]);
 });
 
 test("a session ends after a break of more than 10 minutes", () => {

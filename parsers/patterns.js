@@ -59,6 +59,9 @@ function patternsOf(parsed) {
     longestSession: longestSession(watched, minPerVideo),
     busiestHour: watched.length ? hours.indexOf(Math.max(...hours)) : null,
     lateNights: lateNights(watched),
+    // likes: how many and how many at night (TikTok has no creator for them, Instagram has the account)
+    likes: { count: (parsed.likes || []).length, night: (parsed.likes || []).filter(l => { const h = Number(l.time.slice(11, 13)); return h >= 23 || h < 6; }).length, authors: topAuthors(parsed.likes || [], 3) },
+    comments: (parsed.comments || []).length,
   };
 }
 

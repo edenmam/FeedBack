@@ -106,7 +106,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const [sw, sc] = scoreWord(r.safetyScore ?? 0)
   const maxPct = Math.max(1, ...topics.map((t) => t.percent))
   const risks = [...(r.alerts || [])].filter((a) => a.level !== 'green')
-    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 3)
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 4) // the analysis sends up to 4
 
   const stats = [
     { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : P.inThe, share: goal ? hours / goal : hours / (2 * days), color: goal && hours > goal ? '#ef4444' : '#6366f1' },
@@ -243,7 +243,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         {/* 3. risk */}
         <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שמצאנו, מהדחוף ביותר.">
           {risks.length ? (
-            <div className="grid gap-3.5 lg:grid-cols-3">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
+            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
           ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}
           <div className="card mt-4">
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />
@@ -319,6 +319,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                     <li>הרצף הכי ארוך: <b>{pat.longestSession.minutes} דקות</b> ({pat.longestSession.videos} סרטונים בלי הפסקה), ב{fmtDate(pat.longestSession.start.slice(0, 10))}.</li>
                     {pat.busiestHour !== null && <li>השעה הכי עמוסה: <b>{pat.busiestHour}:00</b>.</li>}
                     <li>לילות עם צפייה אחרי 23:00: <b>{pat.lateNights}</b>.</li>
+                    {pat.likes?.count > 0 && <li>לייקים: <b>{pat.likes.count}</b>{pat.likes.night ? ` (${pat.likes.night} מהם בלילה)` : ''}.</li>}
+                    {pat.comments > 0 && <li>תגובות ש{w.name} {r.child?.gender === 'f' ? 'כתבה' : 'כתב'}: <b>{pat.comments}</b>.</li>}
                   </ul>
                 </div>
               )}
