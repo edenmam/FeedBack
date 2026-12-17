@@ -60,9 +60,28 @@ test("words about self-harm are red, also from the child", () => {
   assert.match(a.why, /1201/);
 });
 
-test("the AI gets far less than the whole week", () => {
-  const all = JSON.stringify({ messages: week.messages, searches: week.searches, watched: week.watched }).length;
-  assert.ok(JSON.stringify(r.forAI).length < all / 5);
+test("the AI gets the messages, not the watch list or the numbers", () => {
+  assert.ok(JSON.stringify(r.forAI).length < JSON.stringify(week).length / 20);
+  assert.equal(r.forAI.chats.find(c => c.chat === "model.agency_il").messages.length, 6);
+  assert.deepEqual(r.forAI.found.map(f => f.from).sort(), ["model.agency_il", "noga_x"]);
+  assert.ok(!r.forAI.searches.includes("איך מכינים סליים"), "known topics stay with the rules");
+});
+
+test("harmless messages and family chats are not sent", () => {
+  assert.equal(chat(["maya", "חחחח 😂"], ["child", "כן"]).forAI, null);
+  const fam = analyzeWeek({ ...week, searches: [], settings: { family: ["Mom_Rachel"] },
+    messages: [{ time: "2026-12-05T10:00:00", chat: "mom", from: "mom_rachel", fromChild: false, text: "אני אוספת אותך מהחוג היום" }] });
+  assert.equal(fam.forAI, null);
+});
+
+test("a short answer of the child goes when it answers a message that goes", () => {
+  const sent = chat(["x", "אפשר לקבל ממך משהו קטן?"], ["child", "כן"]).forAI.chats[0].messages;
+  assert.deepEqual(sent.map(m => m.text), ["אפשר לקבל ממך משהו קטן?", "כן"]);
+});
+
+test("a message with no known word still reaches the AI", () => {
+  const sent = chat(["x", "את נראית בוגרת, נדבר רק אנחנו בלילה"]).forAI;
+  assert.equal(sent.chats.length, 1);
 });
 
 test("a boy gets the male forms", () => {

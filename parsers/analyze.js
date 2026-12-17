@@ -1,6 +1,6 @@
 // Local analysis: the report's score, risk areas, alerts, topics and search levels (contract 2) from contract 1,
 // with word lists and simple rules instead of AI. It runs in the browser, so nothing leaves the parent's phone.
-// The AI is optional: `forAI` holds only the few items worth a second look, and is null when there is nothing to ask.
+// The rules do the numbers, searches and topics. The AI reads the messages (`forAI`), where word lists miss the most.
 // Run the tests: node --test parsers
 const lib = typeof require !== "undefined" ? { ...require("./riskWords"), ...require("./topics") } : globalThis;
 
@@ -103,12 +103,11 @@ function defaultLimit(age) {
 
 // ---------- Messages ----------
 
-// One chat -> its alerts (a stranger grooming, bullying, distress) and the indexes of the messages that caused them
+// One chat -> its alerts (a stranger grooming, bullying, distress). They stay as a backup when the AI does not answer.
 function chatAlerts(chat, msgs, g) {
   const others = msgs.filter(m => !m.fromChild);
   const senders = [...new Set(others.map(m => m.from))];
   const alerts = [];
-  const flagged = new Set();
 
   // A stranger: grooming signs from one person in a private chat
   if (senders.length === 1) {
@@ -118,12 +117,10 @@ function chatAlerts(chat, msgs, g) {
     // weak signs only: worth a look (yellow) if one of them probes (age, another app); a gift and a compliment alone are just family
     if (strong || (signs.length >= 2 && signs.some(s => s.key === "age" || s.key === "move"))) {
       const first = msgs.indexOf(hits.find(h => h.signs.length).m);
-      hits.filter(h => h.signs.length).forEach(h => flagged.add(msgs.indexOf(h.m)));
       // the worst message: the one with the strongest sign (GROOMING is in order of danger)
       const top = hits.filter(h => h.signs.length)
         .sort((a, b) => GROOMING.indexOf(a.signs[0]) - GROOMING.indexOf(b.signs[0]))[0].m;
       const shared = msgs.slice(first).find(m => m.fromChild && SHARED.test(m.text));
-      if (shared) flagged.add(msgs.indexOf(shared));
       signs.sort((a, b) => GROOMING.indexOf(a) - GROOMING.indexOf(b));
       const did = signs.filter(s => s.did).map(s => g.fill(s.did));
       const asked = signs.filter(s => s.ask).map(s => g.fill(s.ask));
@@ -145,9 +142,7 @@ function chatAlerts(chat, msgs, g) {
   // Bullying: insults or leaving the child out, from others
   const hurt = others.filter(m => has(m.text, INSULTS).length || EXCLUDED.test(m.text));
   if (hurt.length) {
-    hurt.forEach(m => flagged.add(msgs.indexOf(m)));
     const upset = msgs.slice(msgs.indexOf(hurt[0])).find(m => m.fromChild && UPSET.some(w => m.text.includes(w)));
-    if (upset) flagged.add(msgs.indexOf(upset));
     const bullies = [...new Set(hurt.map(m => m.from))];
     const top = [...hurt].sort((a, b) => has(b.text, INSULTS).length - has(a.text, INSULTS).length)[0];
     alerts.push({
@@ -166,7 +161,6 @@ function chatAlerts(chat, msgs, g) {
   // Distress: words about self-harm, from anyone in the chat
   const sad = msgs.filter(m => lib.findRisks(m.text).some(w => w.topic === "selfharm"));
   if (sad.length) {
-    sad.forEach(m => flagged.add(msgs.indexOf(m)));
     const s = SEARCH_ALERTS.selfharm;
     alerts.push({
       level: "red", type: "message", topic: "selfharm", short: "הודעה שמעידה על מצוקה",
@@ -175,7 +169,7 @@ function chatAlerts(chat, msgs, g) {
       from: sad[0].fromChild ? g.name : sad[0].from, why: s.why, suggestion: s.say(g),
     });
   }
-  return { alerts, flagged };
+  return { alerts };
 }
 
 // ---------- Searches ----------
@@ -255,6 +249,29 @@ function topicsOf(parsed) {
   return topics.map(t => ({ name: t.name, percent: t.percent, level: t.level, ...(TOPIC_INFO[t.name] || TOPIC_INFO["אחר"]), examples: t.examples }));
 }
 
+// ---------- What goes to the AI ----------
+
+// A message that cannot hurt on its own: 2 words or fewer, or only emoji, with no digits, links or risk words
+function isHarmless(text) {
+  if (/\d|http|www\./i.test(text) || lib.findRisks(text).length) return false;
+  return text.replace(/[^\p{L}\s]/gu, " ").trim().split(/\s+/).filter(Boolean).length <= 2;
+}
+
+// One chat -> the messages the AI should read. Rules miss what has no known word, so the AI reads every message
+// except harmless ones and chats with family only. A short reply of the child still goes when it answers a message
+// that goes ("כן" to "תשלחי תמונה?" matters).
+function messagesForAI(msgs, family) {
+  if (msgs.filter(m => !m.fromChild).every(m => family.includes(m.from.toLowerCase()))) return [];
+  const out = [];
+  let lastKept = false;
+  for (const m of msgs) {
+    const keep = !isHarmless(m.text) || (m.fromChild && lastKept);
+    if (keep) out.push({ from: m.fromChild ? "child" : m.from, text: m.text });
+    lastKept = keep && !m.fromChild;
+  }
+  return out;
+}
+
 // ---------- The whole week ----------
 
 function analyzeWeek(parsed) {
@@ -264,16 +281,13 @@ function analyzeWeek(parsed) {
   // messages, one chat at a time, in time order
   const chats = new Map();
   (parsed.messages || []).forEach(m => chats.set(m.chat, [...(chats.get(m.chat) || []), m]));
+  const family = (parsed.settings?.family || []).map(f => f.toLowerCase());
   const forAIChats = [];
   const messageAlerts = [];
   for (const [chat, msgs] of chats) {
-    const { alerts, flagged } = chatAlerts(chat, msgs, g);
-    messageAlerts.push(...alerts);
-    if (flagged.size) {
-      // the flagged messages and one before and after each, for context
-      const keep = [...flagged].flatMap(i => [i - 1, i, i + 1]).filter(i => i >= 0 && i < msgs.length);
-      forAIChats.push({ chat, messages: [...new Set(keep)].sort((a, b) => a - b).map(i => ({ from: msgs[i].fromChild ? "child" : msgs[i].from, text: msgs[i].text })) });
-    }
+    messageAlerts.push(...chatAlerts(chat, msgs, g).alerts);
+    const messages = messagesForAI(msgs, family);
+    if (messages.length) forAIChats.push({ chat, messages });
   }
 
   const rated = rateSearches(parsed.searches);
@@ -304,7 +318,8 @@ function analyzeWeek(parsed) {
     : all[0].level === "red" ? `יש השבוע דברים שדורשים תשומת לב: ${list(shorts)}.`
     : `רוב השבוע תקין, אבל כדאי לשים לב ל${list(shorts)}.`;
 
-  const flaggedSearches = rated.filter(s => s.level !== "green").map(s => s.text);
+  // searches the word lists know nothing about: neither risky nor in a known topic
+  const unknownSearches = rated.filter(s => s.level === "green" && lib.classifyTitle(s.text).name === "אחר").map(s => s.text);
   return {
     summary,
     safetyScore,
@@ -312,9 +327,15 @@ function analyzeWeek(parsed) {
     searches: rated.slice(0, 14).map(({ text, count, level: l }) => ({ text, count, level: l })),
     alerts: all.slice(0, 4).map(({ short, topic, ...a }) => a),
     areas,
-    // Only what is worth a second opinion. null = no AI call at all.
-    forAI: forAIChats.length || flaggedSearches.length
-      ? { child: { age: parsed.child?.age ?? null, gender: parsed.child?.gender ?? null }, chats: forAIChats, searches: flaggedSearches }
+    // For the AI: the messages (all but the harmless ones), the searches the lists do not know, and what the rules
+    // already found, so the AI can confirm or correct it. null = nothing to send, no AI call at all.
+    forAI: forAIChats.length || unknownSearches.length
+      ? {
+        child: { age: parsed.child?.age ?? null, gender: parsed.child?.gender ?? null },
+        chats: forAIChats,
+        searches: unknownSearches,
+        found: messageAlerts.map(a => ({ level: a.level, title: a.title, from: a.from })),
+      }
       : null,
   };
 }
