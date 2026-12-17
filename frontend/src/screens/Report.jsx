@@ -8,6 +8,7 @@ import SearchBubbles from '../components/charts/SearchBubbles'
 import RiskMeter from '../components/charts/RiskMeter'
 import MinutesPerDay from '../components/charts/MinutesPerDay'
 import HoursBar from '../components/charts/HoursBar'
+import WeeksChart from '../components/charts/WeeksChart'
 import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
@@ -67,6 +68,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const P = PERIODS[r?.period || period]
   const [opened, setOpened] = useState(null) // names of open topics; null = the default (first risky topic open)
   const wide = useWide()
+  const [copied, setCopied] = useState(false)
   const topics = useMemo(() => colorTopics(r?.topics), [r])
   const sorted = useMemo(() => [...topics].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.percent - a.percent), [topics])
   const firstRisky = sorted.find((t) => t.level === 'red')?.name
@@ -110,6 +112,24 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
     { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
   ]
 
+  // Share with the other parent (#40): a short text summary only, never the export file
+  const share = async () => {
+    const text = [
+      `הדוח ה${P.label} של ${w.name}${r.range ? ` (${fmtDate(r.range.from)} – ${fmtDate(r.range.to)})` : ''}`,
+      `• ${hours.toFixed(1)} שעות צפייה${goal ? `, ${hours > goal ? 'מעל ה' : 'מתחת ל'}יעד של ${goal.toFixed(1)}` : ''}`,
+      `• ציון בטיחות: ${r.safetyScore ?? '-'} מתוך 100`,
+      ...(risks.length ? ['מה כדאי לבדוק:', ...risks.map((a) => `• ${a.title}`)] : ['לא נמצא משהו מדאיג.']),
+      'נשלח מ-FeedBack',
+    ].join('\n')
+    if (navigator.share) return navigator.share({ title: 'FeedBack', text }).catch(() => {})
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+    }
+  }
+
   const openSet = opened ?? new Set(firstRisky ? [firstRisky] : [])
   const setOpen = (name, on) => {
     const next = new Set(openSet)
@@ -127,17 +147,24 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
     <>
       <Header>
         <div className="flex items-center gap-4">
-          <span className="hidden text-end md:block">
+          <span className="hidden text-end md:block print:block">
             <b className="block text-ink">דוח {P.label}{r.child?.age ? ` · ${w.kid} ${r.child.age}` : ''}</b>
             {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
           </span>
-          {menu}
+          <div className="no-print">{menu}</div>
         </div>
       </Header>
 
       <main>
         <Page wide>
-          <div className="mt-6"><PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} /></div>
+          <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
+            <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
+              <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
+            </div>
+          </div>
+          {copied && <p role="status" className="no-print mt-2 text-sm font-bold text-ind">הסיכום הועתק. אפשר להדביק בהודעה להורה השני.</p>}
           {period === 'month' && days < 28 && (
             <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
           )}
@@ -233,6 +260,12 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                 sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : `דקות צפייה בכל יום ${P.inThe}`} />
               <MinutesPerDay minutesPerDay={st.minutesPerDay} daily={st.daily} limit={limit} />
             </div>
+            {(kid.history?.length || 0) > 1 && (
+              <div className="card lg:col-span-12">
+                <CardTitle title="שעות צפייה לאורך השבועות" sub="כל עמודה היא שבוע שהעליתם · נשמר רק במכשיר הזה" />
+                <WeeksChart history={kid.history} />
+              </div>
+            )}
           </div>
         </Section>
 

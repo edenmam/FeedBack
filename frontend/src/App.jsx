@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { analyzeExport, sampleReport } from './api/reportApi'
 import { ExportError } from './lib/readExport'
-import { loadKids, saveKids } from './lib/savedKids'
+import { addWeek, loadKids, sampleHistory, saveKids } from './lib/savedKids'
 import Guide from './screens/Guide'
 import Upload from './screens/Upload'
 import Loading from './screens/Loading'
@@ -32,7 +32,7 @@ export default function App() {
     if (!s.kids.length && location.hash === '#report') {
       const child = toChild(SAMPLE_FORM)
       const reports = { week: sampleReport({ child, platform: 'tiktok' }), month: sampleReport({ child, platform: 'tiktok', period: 'month' }) }
-      return { kids: [{ id: 'sample', child, platform: 'tiktok', fromFile: false, reports }], activeId: 'sample' }
+      return { kids: [{ id: 'sample', child, platform: 'tiktok', fromFile: false, reports, history: sampleHistory(reports.week) }], activeId: 'sample' }
     }
     return s
   })
@@ -59,7 +59,9 @@ export default function App() {
     go('loading')
     try {
       const reports = await buildReports({ file, child, platform: platform || form.app })
-      const kid = { id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports }
+      // keep the child's settings and weekly history when the same child gets a new report
+      const history = file ? addWeek(same?.history, reports.week) : sampleHistory(reports.week)
+      const kid = { ...same, id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports, history }
       setKids((ks) => (same ? ks.map((k) => (k.id === same.id ? kid : k)) : [...ks, kid]))
       setActiveId(kid.id)
       setPeriod('week')
