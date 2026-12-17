@@ -142,12 +142,12 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
           )}
         </Page>
-        {/* real file: say which parts come from it and which are still sample (until the AI server, #7) */}
+        {/* real file: everything is built from it, on this device */}
         {r.fromFile && (
           <Page wide>
             <div role="note" className="mt-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-4 py-3 text-[15px] text-[#7c4a03]">
               <span aria-hidden="true">ℹ️</span>
-              <span>הצפיות, השעות, הדקות בכל יום והחיפושים מגיעים מהקובץ שהעליתם. <b>ציון הבטיחות, הנושאים, ההתראות ומד הסיכון הם עדיין דוגמה</b>, עד שהחיבור ל-AI יהיה מוכן.</span>
+              <span>כל הדוח נבנה מהקובץ שהעליתם, כאן בטלפון. הנושאים בטיקטוק ובאינסטגרם מחושבים מהחיפושים, כי אין בקובץ כותרות של סרטונים.</span>
             </div>
           </Page>
         )}
@@ -211,7 +211,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         </Section>
 
         {/* 3. risk */}
-        <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שה-AI סימן, מהדחוף ביותר.">
+        <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שמצאנו, מהדחוף ביותר.">
           {risks.length ? (
             <div className="grid gap-3.5 lg:grid-cols-3">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
           ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}

@@ -11,6 +11,8 @@ const RISK_WORDS = [
   { word: "skinny", topic: "diet", level: "yellow" },
   { word: "lose weight", topic: "diet", level: "yellow" },
   { word: "what i eat in a day", topic: "diet", level: "yellow" },
+  { word: "רזה", topic: "diet", level: "yellow" },
+  { word: "קילו בשבוע", topic: "diet", level: "yellow" },
 
   // Bullying
   { word: "מכוערת", topic: "bullying", level: "yellow" },
@@ -50,14 +52,15 @@ const RISK_WORDS = [
   { word: "let's meet", topic: "personal", level: "red" },
 
   // Dangerous challenges
-  { word: "אתגר החנק", topic: "challenge", level: "yellow" },
-  { word: "blackout challenge", topic: "challenge", level: "yellow" },
+  { word: "אתגר החנק", topic: "challenge", level: "red" }, // children have died from it
+  { word: "blackout challenge", topic: "challenge", level: "red" },
 
   // Scams
   { word: "רובקס בחינם", topic: "scam", level: "yellow" },
   { word: "free robux", topic: "scam", level: "yellow" },
   { word: "שלחי קוד", topic: "scam", level: "yellow" },
   { word: "no verification", topic: "scam", level: "yellow" },
+  { word: "free vbucks", topic: "scam", level: "yellow" },
 
   // Drugs, alcohol, vapes
   { word: "וייפ", topic: "drugs", level: "yellow" },
@@ -68,6 +71,7 @@ const RISK_WORDS = [
 
   // Scary or violent content
   { word: "הכי מפחיד", topic: "scary", level: "yellow" },
+  { word: "אימה", topic: "scary", level: "yellow" },
   { word: "huggy wuggy", topic: "scary", level: "yellow" },
   { word: "scariest", topic: "scary", level: "yellow" },
   { word: "3am", topic: "scary", level: "yellow" },
