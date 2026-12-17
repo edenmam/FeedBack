@@ -29,6 +29,14 @@ function parseTikTok(data, child = {}, days = 7) {
     .map(s => ({ time: toTime(s.Date || s.date), text: s.SearchTerm || s.searchTerm }))
     .filter(s => s.time && s.text);
 
+  // Likes: only a time and a link, no creator. Comments: what the child wrote, with its time.
+  let likes = (findKey(act, "ItemFavoriteList") || [])
+    .map(l => ({ time: toTime(l.Date || l.date), author: null })).filter(l => l.time)
+    .sort((a, b) => a.time.localeCompare(b.time));
+  let comments = (findKey(data, "CommentsList") || [])
+    .map(c => ({ time: toTime(c.Date || c.date), text: c.Comment || c.comment }))
+    .filter(c => c.time && c.text).sort((a, b) => a.time.localeCompare(b.time));
+
   // Messages are grouped by chat; "me" is the child's username, to tell who sent each message
   let messages = [];
   for (const [chatName, list] of Object.entries(chats)) {
@@ -54,6 +62,8 @@ function parseTikTok(data, child = {}, days = 7) {
     watched = watched.filter(x => x.time >= from);
     searches = searches.filter(x => x.time >= from);
     messages = messages.filter(x => x.time >= from);
+    likes = likes.filter(x => x.time >= from);
+    comments = comments.filter(x => x.time >= from);
   }
 
   // If nothing was found, this is not a valid TikTok file
@@ -92,6 +102,8 @@ function parseTikTok(data, child = {}, days = 7) {
     watched,
     searches,
     messages,
+    likes,
+    comments,
   };
 }
 

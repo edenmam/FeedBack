@@ -11,7 +11,7 @@ function parseInstagram(files, child = {}, days = 7) {
   // Accept one file or a list; files that arrived as text are turned into objects
   const list = (Array.isArray(files) ? files : [files]).map(f => (typeof f === "string" ? JSON.parse(f) : f));
 
-  let watched = [], searches = [], messages = [];
+  let watched = [], searches = [], messages = [], likes = [], comments = [];
   let me = null; // the child's display name, to tell who sent each message
   const threads = [];
 
@@ -21,7 +21,7 @@ function parseInstagram(files, child = {}, days = 7) {
     for (const key of ["impressions_history_videos_watched", "impressions_history_posts_seen"]) {
       for (const row of file[key] || []) {
         const time = rowTime(row);
-        if (time) watched.push({ time, link: null, title: null });
+        if (time) watched.push({ time, link: null, title: null, author: rowText(row) }); // author: the account that posted it
       }
     }
     // Searches: words, accounts and hashtags
@@ -30,6 +30,18 @@ function parseInstagram(files, child = {}, days = 7) {
         const time = rowTime(row), text = rowText(row);
         if (time && text) searches.push({ time, text });
       }
+    }
+    // Likes (liked_posts.json): the account that posted is the row's title
+    for (const row of file.likes_media_likes || []) {
+      const ts = row.string_list_data?.[0]?.timestamp;
+      if (ts) likes.push({ time: toIsraelTime(ts * 1000), author: fixText(row.title) || null });
+    }
+    // Comments the child wrote: post_comments_1.json is a bare list of rows, reels comments sit under a key.
+    // The comment is the first text in the row (then the post's owner, then the time).
+    const commentRows = Array.isArray(file) ? file.filter(r => r?.string_map_data) : file.comments_reels_comments || [];
+    for (const row of commentRows) {
+      const time = rowTime(row), text = rowText(row);
+      if (time && text) comments.push({ time, text });
     }
     // The child's own name, from personal_information.json
     if (file.profile_user) me = fixText(rowValues(file.profile_user[0]).find(v => v.label === "Name" || v.label === "שם")?.value ?? me);
@@ -54,7 +66,7 @@ function parseInstagram(files, child = {}, days = 7) {
 
   // Oldest first, like the other parsers
   const byTime = (a, b) => a.time.localeCompare(b.time);
-  watched.sort(byTime); searches.sort(byTime); messages.sort(byTime);
+  watched.sort(byTime); searches.sort(byTime); messages.sort(byTime); likes.sort(byTime); comments.sort(byTime);
 
   // Keep only the last week of the file, so the report is about one week
   if (days) {
@@ -62,6 +74,8 @@ function parseInstagram(files, child = {}, days = 7) {
     watched = watched.filter(x => x.time >= from);
     searches = searches.filter(x => x.time >= from);
     messages = messages.filter(x => x.time >= from);
+    likes = likes.filter(x => x.time >= from);
+    comments = comments.filter(x => x.time >= from);
   }
 
   if (!watched.length && !searches.length && !messages.length) {
@@ -98,6 +112,8 @@ function parseInstagram(files, child = {}, days = 7) {
     watched,
     searches,
     messages,
+    likes,
+    comments,
   };
 }
 

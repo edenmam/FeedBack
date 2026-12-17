@@ -8,10 +8,12 @@ import SearchBubbles from '../components/charts/SearchBubbles'
 import RiskMeter from '../components/charts/RiskMeter'
 import MinutesPerDay from '../components/charts/MinutesPerDay'
 import HoursBar from '../components/charts/HoursBar'
+import WeeksChart from '../components/charts/WeeksChart'
 import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
-import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, levelSplit, words } from '../lib/report'
+import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
+import { trendsOf } from '../lib/parsers'
 import { weeklyTip } from '../lib/weeklyTip'
 
 const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
@@ -67,6 +69,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const P = PERIODS[r?.period || period]
   const [opened, setOpened] = useState(null) // names of open topics; null = the default (first risky topic open)
   const wide = useWide()
+  const [copied, setCopied] = useState(false)
   const topics = useMemo(() => colorTopics(r?.topics), [r])
   const sorted = useMemo(() => [...topics].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.percent - a.percent), [topics])
   const firstRisky = sorted.find((t) => t.level === 'red')?.name
@@ -88,6 +91,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
 
   const w = words(r.child)
   const tip = weeklyTip(Number(kid.child.age) || 9)
+  const trends = trendsOf(kid.history || []) // a few weeks only, cheap enough to count on every render
+  const pat = r?.patterns // only reports built from a file have patterns
   const st = r.stats || {}
   // the parent's own limit and words to follow (settings screen) win over the export's
   const limit = kid.prefs?.limitMin ?? r.settings?.screenTimeLimitMin ?? null
@@ -101,7 +106,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const [sw, sc] = scoreWord(r.safetyScore ?? 0)
   const maxPct = Math.max(1, ...topics.map((t) => t.percent))
   const risks = [...(r.alerts || [])].filter((a) => a.level !== 'green')
-    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 3)
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 4) // the analysis sends up to 4
 
   const stats = [
     { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : P.inThe, share: goal ? hours / goal : hours / (2 * days), color: goal && hours > goal ? '#ef4444' : '#6366f1' },
@@ -109,6 +114,24 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
     { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#6366f1' },
     { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
   ]
+
+  // Share with the other parent (#40): a short text summary only, never the export file
+  const share = async () => {
+    const text = [
+      `הדוח ה${P.label} של ${w.name}${r.range ? ` (${fmtDate(r.range.from)} – ${fmtDate(r.range.to)})` : ''}`,
+      `• ${hours.toFixed(1)} שעות צפייה${goal ? `, ${hours > goal ? 'מעל ה' : 'מתחת ל'}יעד של ${goal.toFixed(1)}` : ''}`,
+      `• ציון בטיחות: ${r.safetyScore ?? '-'} מתוך 100`,
+      ...(risks.length ? ['מה כדאי לבדוק:', ...risks.map((a) => `• ${a.title}`)] : ['לא נמצא משהו מדאיג.']),
+      'נשלח מ-FeedBack',
+    ].join('\n')
+    if (navigator.share) return navigator.share({ title: 'FeedBack', text }).catch(() => {})
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(true)
+    } catch {
+      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
+    }
+  }
 
   const openSet = opened ?? new Set(firstRisky ? [firstRisky] : [])
   const setOpen = (name, on) => {
@@ -127,27 +150,34 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
     <>
       <Header>
         <div className="flex items-center gap-4">
-          <span className="hidden text-end md:block">
+          <span className="hidden text-end md:block print:block">
             <b className="block text-ink">דוח {P.label}{r.child?.age ? ` · ${w.kid} ${r.child.age}` : ''}</b>
             {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
           </span>
-          {menu}
+          <div className="no-print">{menu}</div>
         </div>
       </Header>
 
       <main>
         <Page wide>
-          <div className="mt-6"><PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} /></div>
+          <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
+            <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
+            <div className="flex gap-2">
+              <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
+              <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
+            </div>
+          </div>
+          {copied && <p role="status" className="no-print mt-2 text-sm font-bold text-ind">הסיכום הועתק. אפשר להדביק בהודעה להורה השני.</p>}
           {period === 'month' && days < 28 && (
             <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
           )}
         </Page>
-        {/* real file: say which parts come from it and which are still sample (until the AI server, #7) */}
+        {/* real file: everything is built from it, on this device */}
         {r.fromFile && (
           <Page wide>
             <div role="note" className="mt-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-4 py-3 text-[15px] text-[#7c4a03]">
               <span aria-hidden="true">ℹ️</span>
-              <span>הצפיות, השעות, הדקות בכל יום והחיפושים מגיעים מהקובץ שהעליתם. <b>ציון הבטיחות, הנושאים, ההתראות ומד הסיכון הם עדיין דוגמה</b>, עד שהחיבור ל-AI יהיה מוכן.</span>
+              <span>כל הדוח נבנה מהקובץ שהעליתם, כאן בטלפון. הנושאים בטיקטוק ובאינסטגרם מחושבים מהחיפושים, כי אין בקובץ כותרות של סרטונים.</span>
             </div>
           </Page>
         )}
@@ -211,9 +241,9 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         </Section>
 
         {/* 3. risk */}
-        <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שה-AI סימן, מהדחוף ביותר.">
+        <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שמצאנו, מהדחוף ביותר.">
           {risks.length ? (
-            <div className="grid gap-3.5 lg:grid-cols-3">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
+            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
           ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}
           <div className="card mt-4">
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />
@@ -233,10 +263,72 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                 sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : `דקות צפייה בכל יום ${P.inThe}`} />
               <MinutesPerDay minutesPerDay={st.minutesPerDay} daily={st.daily} limit={limit} />
             </div>
+            {(kid.history?.length || 0) > 1 && (
+              <div className="card lg:col-span-12">
+                <CardTitle title="שעות צפייה לאורך השבועות" sub="כל עמודה היא שבוע שהעליתם · נשמר רק במכשיר הזה" />
+                <WeeksChart history={kid.history} />
+              </div>
+            )}
           </div>
         </Section>
 
-        {/* 5. weekly tip: changes every Sunday, even without a new report */}
+        {/* 5. patterns in the raw data and trends across saved weeks: counted on the device, no AI */}
+        {(trends.length > 0 || pat) && (
+          <Section kicker="דפוסים ומגמות" title="מה בולט לאורך זמן" lead="נספר מהקובץ ומהשבועות הקודמים ששמרתם, כאן במכשיר.">
+            <div className="mt-3 grid gap-4 lg:grid-cols-12">
+              {trends.length > 0 && (
+                <div className="card lg:col-span-12">
+                  <CardTitle title="מה השתנה לאורך השבועות" sub={`לפי ${kid.history.length} השבועות שהעליתם`} />
+                  <ul className="mt-2 grid gap-2">
+                    {trends.map((t) => (
+                      <li key={t.text} className="flex items-start gap-2.5 text-[16px] leading-relaxed">
+                        <span aria-hidden="true" className="mt-2 size-2.5 shrink-0 rounded-full" style={{ background: level(t.level).color }} />
+                        <span><span className="sr-only">{level(t.level).label}: </span>{t.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {pat?.authors?.length > 0 && (
+                <div className="card lg:col-span-4">
+                  <CardTitle title={r.platform === 'instagram' ? 'החשבונות הכי נצפים' : 'הערוצים הכי נצפים'} sub="כמה סרטונים מכל אחד" />
+                  <ol className="mt-2 grid gap-1.5">
+                    {pat.authors.map((a) => (
+                      <li key={a.name} className="flex justify-between gap-3 text-[15px]">
+                        <bdi className={a.level === 'green' ? '' : 'font-bold text-[#b45309]'}>{a.name}{a.level === 'green' ? '' : ' · לשים לב'}</bdi>
+                        <span className="text-sub">{a.count} ({a.percent}%)</span>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {pat?.contacts?.length > 0 && (
+                <div className="card lg:col-span-4">
+                  <CardTitle title={`מי כתב ל${w.name} הכי הרבה`} sub="מספר ההודעות מכל אחד" />
+                  <ol className="mt-2 grid gap-1.5">
+                    {pat.contacts.map((c) => (
+                      <li key={c.name} className="flex justify-between gap-3 text-[15px]"><bdi>{c.name}</bdi><span className="text-sub">{c.messages}</span></li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+              {pat?.longestSession && (
+                <div className="card lg:col-span-4">
+                  <CardTitle title="הרגלי צפייה" sub={`מתוך כל ${P.this}`} />
+                  <ul className="mt-2 grid gap-2 text-[15px] leading-relaxed">
+                    <li>הרצף הכי ארוך: <b>{pat.longestSession.minutes} דקות</b> ({pat.longestSession.videos} סרטונים בלי הפסקה), ב{fmtDate(pat.longestSession.start.slice(0, 10))}.</li>
+                    {pat.busiestHour !== null && <li>השעה הכי עמוסה: <b>{pat.busiestHour}:00</b>.</li>}
+                    <li>לילות עם צפייה אחרי 23:00: <b>{pat.lateNights}</b>.</li>
+                    {pat.likes?.count > 0 && <li>לייקים: <b>{pat.likes.count}</b>{pat.likes.night ? ` (${pat.likes.night} מהם בלילה)` : ''}.</li>}
+                    {pat.comments > 0 && <li>תגובות ש{w.name} {r.child?.gender === 'f' ? 'כתבה' : 'כתב'}: <b>{pat.comments}</b>.</li>}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </Section>
+        )}
+
+        {/* 6. weekly tip: changes every Sunday, even without a new report */}
         <Section kicker="טיפ השבוע" title={`רעיון לשבוע הזה${kid.child.age ? `, לגיל ${kid.child.age}` : ''}`}>
           <div className="card mt-3 grid gap-4 md:grid-cols-2">
             <p className="text-[17px] leading-relaxed"><span aria-hidden="true">💡 </span>{tip.tip}</p>
