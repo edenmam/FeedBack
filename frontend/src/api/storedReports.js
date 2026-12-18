@@ -15,4 +15,5 @@ async function get(path) {
 export const storedReports = (kidId, { period = 'week', limit = 12 } = {}) =>
   get(`/api/reports?${new URLSearchParams({ kid: kidId, period, limit })}`)
 
+// The parent's children, each with their latest weekly and monthly report (the app's own shape)
 export const storedKids = () => get('/api/kids')

@@ -41,7 +41,7 @@ function WithLogin() {
 
   if (session === undefined) return null
   if (!session) return <Login />
-  if (error) return <Message onRetry={load}>לא הצלחנו לטעון את הדוחות מהחשבון.</Message>
+  if (error) return <Message onRetry={load}>לא הצלחנו לטעון את הדוחות מהחשבון. האם השרת רץ? (node server.js)</Message>
   if (data?.userId !== userId) return <Message>טוענים את הדוחות…</Message>
 
   const persist = (kids, activeId) => {

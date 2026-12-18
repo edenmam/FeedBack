@@ -18,11 +18,25 @@ async function login(req) {
 // A Supabase client that reads as this parent
 const asParent = (auth) => createContextClient({ auth: { token: auth.token, keyName: auth.keyName } })
 
-// The children of the logged-in parent
+// The children of the logged-in parent, each with their latest weekly and monthly report:
+// [{ id, child, platform, fromFile, prefs, history, reports: { week, month } }] (the app's own shape)
 async function listKids(db) {
-  const { data, error } = await db.from('kids').select('id, child, platform, from_file, prefs, history, updated_at').order('updated_at')
-  if (error) throw error
-  return data
+  const [kids, reports] = await Promise.all([
+    db.from('kids').select('id, child, platform, from_file, prefs, history, updated_at').order('updated_at'),
+    // newest first, so the first report found for a child and period is the latest one
+    db.from('reports').select('kid_id, period, report').order('range_to', { ascending: false }).order('created_at', { ascending: false }),
+  ])
+  if (kids.error) throw kids.error
+  if (reports.error) throw reports.error
+  const latest = {}
+  for (const r of reports.data) {
+    latest[r.kid_id] ??= {}
+    latest[r.kid_id][r.period] ??= r.report
+  }
+  return kids.data.map((k) => ({
+    id: k.id, child: k.child, platform: k.platform, fromFile: k.from_file,
+    prefs: k.prefs ?? undefined, history: k.history ?? [], reports: latest[k.id] ?? {}, updatedAt: k.updated_at,
+  }))
 }
 
 // One child's analyzed reports, newest first. period: 'week' | 'month'. limit: how many (default 12, at most 52).

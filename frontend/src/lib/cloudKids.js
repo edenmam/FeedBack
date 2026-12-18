@@ -1,7 +1,9 @@
 // The parent's children and their analyzed reports, kept in Supabase (supabase/schema.sql) for a logged-in parent.
 // Same shape as savedKids.js: { kids: [{ id, child, platform, fromFile, prefs, history, reports: { week, month } }], activeId }.
+// Reading goes through the backend; saving goes straight to Supabase as the logged-in parent.
 // Each parent sees only their own rows (Row Level Security), so no parent id is sent from here.
 import { supabase } from './supabase'
+import { storedKids } from '../api/storedReports'
 
 const ACTIVE = 'feedback.activeKid'
 
@@ -13,23 +15,9 @@ const reportRow = (kidId, period, rep) => ({
   kid_id: kidId, period, range_from: rep.range?.from ?? null, range_to: rep.range?.to, report: rep,
 })
 
+// Loaded through the backend (GET /api/kids, server.js), which reads Supabase as this parent
 export async function loadCloudKids() {
-  const [kids, reports] = await Promise.all([
-    supabase.from('kids').select('*').order('updated_at'),
-    // newest first, so the first report found for a child and period is the latest one
-    supabase.from('reports').select('kid_id, period, report').order('range_to', { ascending: false }).order('created_at', { ascending: false }),
-  ])
-  if (kids.error) throw kids.error
-  if (reports.error) throw reports.error
-  const latest = {}
-  for (const r of reports.data) {
-    latest[r.kid_id] ??= {}
-    latest[r.kid_id][r.period] ??= r.report
-  }
-  const list = kids.data.map((k) => ({
-    id: k.id, child: k.child, platform: k.platform, fromFile: k.from_file,
-    prefs: k.prefs ?? undefined, history: k.history ?? [], reports: latest[k.id] ?? {},
-  }))
+  const list = await storedKids()
   const activeId = localStorage.getItem(ACTIVE)
   return { kids: list, activeId: list.some((k) => k.id === activeId) ? activeId : list[0]?.id ?? null }
 }
