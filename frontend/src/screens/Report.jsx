@@ -259,12 +259,9 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <RiskMeter areas={r.areas} />
           </div>
           {/* the section's call to action: one clear way to get help */}
-          <div className="mt-4 flex flex-col items-center gap-3 rounded-[20px] border-2 border-[#fecaca] bg-[#fef2f2] p-5 text-center sm:flex-row sm:justify-between sm:text-start">
-            <div>
-              <h3 className="text-[18px] font-extrabold">משהו מדאיג?</h3>
-              <p className="text-[15px] text-sub">מוקד 105 עונה כל שעות היממה, מכל טלפון.</p>
-            </div>
-            <Button variant="urgent" onClick={onHelp} className="w-full shrink-0 sm:w-auto">🆘 עזרה ומוקד 105</Button>
+          <div className="mt-6 flex flex-col items-start gap-3">
+            <h3 className="text-[18px] font-extrabold">משהו מדאיג?</h3>
+            <Button variant="urgent" onClick={onHelp} className="w-full sm:w-auto">🆘 עזרה ומוקד 105</Button>
           </div>
         </Section>
 
