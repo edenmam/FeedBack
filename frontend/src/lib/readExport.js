@@ -89,7 +89,8 @@ export async function readExport(file, child, days = 7) {
     if (!found.watch) throw new ExportError('מצאנו רק את היסטוריית החיפוש מיוטיוב. צריך גם את היסטוריית הצפייה (watch-history).')
     return run(() => parseYouTube(JSON.parse(found.watch.text), found.search ? JSON.parse(found.search.text) : [], child, days))
   }
-  // Instagram is many small files: the parser picks the ones it knows and skips the rest
-  if (found.platform === 'instagram') return run(() => parseInstagram(files.map((f) => f.text), child, days))
+  // Instagram is many small files: the parser picks the ones it knows and skips the rest.
+  // It gets the paths too, because newer exports are bare lists that only the file name explains
+  if (found.platform === 'instagram') return run(() => parseInstagram(files, child, days))
   throw new ExportError(MSG.unknown)
 }
