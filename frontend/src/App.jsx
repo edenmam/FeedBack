@@ -8,6 +8,7 @@ import Loading from './screens/Loading'
 import Report from './screens/Report'
 import Help from './screens/Help'
 import Settings from './screens/Settings'
+import { ageFrom, childAge } from './lib/age'
 
 const SAMPLE_FORM = { name: 'שירה', gender: 'f', age: '9', app: 'tiktok' }
 const toChild = (form) => ({ name: form.name.trim(), gender: form.gender, age: Number(form.age) })
@@ -53,8 +54,10 @@ export default function App() {
   const go = (s) => { setScreen(s); history.replaceState(null, '', s === 'loading' ? '#upload' : `#${s}`); window.scrollTo(0, 0) }
 
   const start = async (file, platform) => {
-    const child = toChild(form)
-    const same = kids.find((k) => k.child.name === child.name) // the same name updates that child
+    const same = kids.find((k) => k.child.name === form.name.trim()) // the same name updates that child
+    // a birthday from the settings stays with the child, and the age follows it
+    const birthday = same?.child.birthday
+    const child = birthday ? { ...toChild(form), birthday, age: ageFrom(birthday) ?? Number(form.age) } : toChild(form)
     setError(null)
     go('loading')
     try {
@@ -74,7 +77,7 @@ export default function App() {
   const active = kids.find((k) => k.id === activeId) ?? kids[0]
   // "new report" for the same child: the form keeps their details; "add a child": an empty form
   const uploadFor = (kid) => {
-    setForm(kid ? { name: kid.child.name, gender: kid.child.gender, age: String(kid.child.age || 9), app: kid.platform } : { ...form, name: '' })
+    setForm(kid ? { name: kid.child.name, gender: kid.child.gender, age: String(childAge(kid.child) || 9), app: kid.platform } : { ...form, name: '' })
     go('upload')
   }
   const remove = (id) => {

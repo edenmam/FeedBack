@@ -1,19 +1,22 @@
 import { useState } from 'react'
 import { Button, Header, Kicker, Lead, Page, Title } from '../components/ui'
 import { words } from '../lib/report'
+import { ageFrom, childAge, isoDay } from '../lib/age'
 
 // Settings for one child, kept on the device with the child (#55):
-// age and gender, a daily screen-time limit, and words to follow in the searches.
+// birthday (the age is worked out from it) and gender, a daily screen-time limit, and words to follow in the searches.
 // Reminder (#34), language (#24) and sharing (#40) have their own issues.
 const field = 'min-h-[48px] w-full rounded-xl border border-line bg-white px-3.5 text-base'
 
 export default function Settings({ kid, onSave, onBack }) {
-  const [age, setAge] = useState(String(kid.child.age || 9))
+  const [birthday, setBirthday] = useState(kid.child.birthday || '')
   const [gender, setGender] = useState(kid.child.gender || 'f')
   const [limit, setLimit] = useState(kid.prefs?.limitMin ? String(kid.prefs.limitMin) : '')
   const [list, setList] = useState(kid.prefs?.words || [])
   const [word, setWord] = useState('')
   const name = words(kid.child).name
+  const today = new Date()
+  const age = ageFrom(birthday) ?? (birthday ? null : childAge(kid.child))
 
   const add = (e) => {
     e.preventDefault()
@@ -23,8 +26,9 @@ export default function Settings({ kid, onSave, onBack }) {
   }
   const save = () => {
     const min = Number(limit)
+    // keep `age` next to the birthday: the reports and the backend still read child.age
     onSave({
-      child: { ...kid.child, age: Number(age), gender },
+      child: { ...kid.child, birthday: birthday || undefined, age: ageFrom(birthday) ?? kid.child.age, gender },
       prefs: { limitMin: min > 0 ? Math.round(min) : null, words: list },
     })
   }
@@ -40,10 +44,12 @@ export default function Settings({ kid, onSave, onBack }) {
 
           <div className="grid gap-5 rounded-[22px] border border-line bg-white p-5 shadow-[0_10px_30px_rgba(17,24,39,.05)] sm:p-7">
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-1.5 font-bold">גיל
-                <select className={field} value={age} onChange={(e) => setAge(e.target.value)}>
-                  {Array.from({ length: 10 }, (_, i) => String(i + 5)).map((a) => <option key={a}>{a}</option>)}
-                </select>
+              <label className="grid gap-1.5 font-bold">תאריך לידה
+                <input className={field} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)}
+                  min={isoDay(new Date(today.getFullYear() - 18, today.getMonth(), today.getDate()))} max={isoDay(today)} />
+                <span className="text-[14px] font-normal text-sub">
+                  {age != null ? `גיל ${age}. ` : ''}{birthday ? 'הגיל מתעדכן לבד בכל יום הולדת.' : 'הגיל מחושב מתאריך הלידה.'}
+                </span>
               </label>
               <label className="grid gap-1.5 font-bold">בן או בת
                 <select className={field} value={gender} onChange={(e) => setGender(e.target.value)}>
