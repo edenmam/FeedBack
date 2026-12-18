@@ -24,9 +24,14 @@ function Section({ kicker, title, lead, children, as = 'h2' }) {
   return (
     <section className="pt-8">
       <Page wide>
-        {kicker && <Kicker>{kicker}</Kicker>}
-        {title && <Title as={as}>{title}</Title>}
-        {lead && <Lead>{lead}</Lead>}
+        {(kicker || title || lead) && (
+          // kept on the same PDF page as the content under it
+          <div className="keep-with-next">
+            {kicker && <Kicker>{kicker}</Kicker>}
+            {title && <Title as={as}>{title}</Title>}
+            {lead && <Lead>{lead}</Lead>}
+          </div>
+        )}
         {children}
       </Page>
     </section>

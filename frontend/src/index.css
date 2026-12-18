@@ -41,7 +41,12 @@
 @media print {
   @page { margin: 12mm; }
   .no-print, footer { display: none !important; }
-  .card { break-inside: avoid; box-shadow: none; }
+  .card { box-shadow: none; }
+  /* no card, topic row, note or chart is cut between two pages */
+  .card, details, article, [role="note"], svg, .recharts-wrapper { break-inside: avoid; page-break-inside: avoid; }
+  /* a section's title never stays alone at the bottom of a page */
+  .keep-with-next { break-after: avoid; page-break-after: avoid; }
+  .keep-with-next * { break-after: avoid; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 
