@@ -8,8 +8,8 @@ const Avatar = ({ name, size = 'size-9' }) => (
   </span>
 )
 
-// The child the report is about, as a menu: switch to another child, or add one
-export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
+// The child the report is about, as a menu: switch to another child, edit or remove one, or add one
+export default function KidMenu({ kid, kids, onPick, onAdd, onEdit, onRemove }) {
   const [open, setOpen] = useState(false)
   const box = useRef(null)
   useEffect(() => {
@@ -55,6 +55,13 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
                     <span className="text-xs text-sub">{line(k)}</span>
                   </span>
                   {on && <span aria-hidden="true" className="font-extrabold text-ind">✓</span>}
+                </button>
+                <button type="button" role="menuitem" aria-label={`עריכת הפרטים של ${name}`} title="עריכה"
+                  onClick={choose(() => onEdit(k.id))}
+                  className="grid size-8 place-items-center rounded-lg text-sub opacity-60 transition hover:bg-white hover:text-ind hover:opacity-100 group-hover:opacity-100">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                  </svg>
                 </button>
                 <button type="button" role="menuitem" aria-label={`מחיקת ${name} מהרשימה`} title="מחיקה מהרשימה"
                   onClick={() => window.confirm(`למחוק את ${name} ואת הדוחות שלו/ה מהמכשיר הזה?`) && onRemove(k.id)}
