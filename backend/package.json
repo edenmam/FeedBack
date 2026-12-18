@@ -1,0 +1,9 @@
+{
+  "name": "feedback-backend",
+  "private": true,
+  "description": "Backend dependencies for server.js (Supabase). Run npm install here once.",
+  "dependencies": {
+    "@supabase/server": "^1.10.0",
+    "@supabase/supabase-js": "^2.120.1"
+  }
+}
