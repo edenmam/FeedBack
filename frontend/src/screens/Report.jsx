@@ -259,9 +259,11 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <RiskMeter areas={r.areas} />
           </div>
           {/* the section's call to action: one clear way to get help */}
-          <div className="mt-6 flex flex-col items-start gap-3">
-            <h3 className="text-[18px] font-extrabold">משהו מדאיג?</h3>
-            <Button variant="urgent" onClick={onHelp} className="w-full sm:w-auto">🆘 עזרה ומוקד 105</Button>
+          <div className="mt-6">
+            <Button variant="urgent" onClick={onHelp} className="w-full flex-col !gap-0 py-2.5 leading-tight sm:w-auto">
+              <span className="text-[14px] font-bold opacity-90">משהו מדאיג?</span>
+              <span>🆘 עזרה ומוקד 105</span>
+            </Button>
           </div>
         </Section>
 
