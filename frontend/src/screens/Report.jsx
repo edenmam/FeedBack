@@ -259,6 +259,14 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />
             <RiskMeter areas={r.areas} />
           </div>
+          {/* the section's call to action: one clear way to get help */}
+          <div className="mt-4 flex flex-col items-center gap-3 rounded-[20px] border-2 border-[#fecaca] bg-[#fef2f2] p-5 text-center sm:flex-row sm:justify-between sm:text-start">
+            <div>
+              <h3 className="text-[18px] font-extrabold">משהו מדאיג?</h3>
+              <p className="text-[15px] text-sub">מוקד 105 עונה כל שעות היממה, מכל טלפון.</p>
+            </div>
+            <Button variant="urgent" onClick={onHelp} className="w-full shrink-0 sm:w-auto">🆘 עזרה ומוקד 105</Button>
+          </div>
         </Section>
 
         {/* 4. when */}
@@ -355,9 +363,6 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <h2 className="text-[clamp(20px,2.4vw,26px)] font-extrabold">רוצים לבדוק תקופה נוספת?</h2>
             <p className="text-sub">מעלים קובץ חדש ומקבלים דוח מעודכן.</p>
             <Button onClick={onNew} className="w-full sm:w-auto">דוח חדש ←</Button>
-            <div className="mt-2 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
-              <Button variant="ghost" onClick={onHelp}>🆘 משהו מדאיג? עזרה ומוקד 105</Button>
-            </div>
             <img src="/logo.png" alt="FeedBack" className="mt-6 h-7 w-auto" />
           </div>
         </Page>
