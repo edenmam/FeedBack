@@ -87,6 +87,9 @@ export default function App() {
     if (!left.length) go('guide')
   }
 
+  // editing a child from the menu opens that child's settings (name, age, gender and prefs)
+  const edit = (id) => { setActiveId(id); go('settings') }
+
   // settings change the child (also inside the saved reports, which show the age) and the child's prefs
   const saveSettings = ({ child, prefs }) => {
     const withChild = (rep) => rep && { ...rep, child: { ...rep.child, ...child } }
@@ -97,14 +100,15 @@ export default function App() {
   }
 
   if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
-  if (screen === 'settings' && active) return <Settings key={active.id} kid={active} onSave={saveSettings} onBack={() => go('report')} />
+  if (screen === 'settings' && active)
+    return <Settings key={active.id} kid={active} otherNames={kids.filter((k) => k.id !== active.id).map((k) => k.child.name)} onSave={saveSettings} onBack={() => go('report')} />
   if (screen === 'upload')
     return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} />
   if (screen === 'loading')
     return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
   if (screen === 'report' && active)
     return (
-      <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onRemove={remove}
+      <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onEdit={edit} onRemove={remove}
         onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} onSettings={() => go('settings')} />
     )
   return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />

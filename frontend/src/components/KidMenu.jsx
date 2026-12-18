@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { APPS, words } from '../lib/report'
 import { childAge } from '../lib/age'
+import ConfirmDialog from './ConfirmDialog'
 
 const Avatar = ({ name, size = 'size-9' }) => (
   <span aria-hidden="true" className={`grid ${size} flex-none place-items-center rounded-full bg-ind-soft text-[15px] font-extrabold text-ind`}>
@@ -8,13 +9,15 @@ const Avatar = ({ name, size = 'size-9' }) => (
   </span>
 )
 
-// The child the report is about, as a menu: switch to another child, or add one
-export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
+// The child the report is about, as a menu: switch to another child, edit or remove one, or add one
+export default function KidMenu({ kid, kids, onPick, onAdd, onEdit, onRemove }) {
   const [open, setOpen] = useState(false)
+  const [actionsFor, setActionsFor] = useState(null) // the child whose ⋮ actions (edit, delete) are open
+  const [toDelete, setToDelete] = useState(null) // the child waiting for "are you sure?"
   const box = useRef(null)
   useEffect(() => {
     if (!open) return
-    const close = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.current?.contains(e.target)) setOpen(false) }
+    const close = (e) => { if (e.type === 'keydown' ? e.key === 'Escape' : !box.current?.contains(e.target)) { setOpen(false); setActionsFor(null) } }
     document.addEventListener('mousedown', close)
     document.addEventListener('keydown', close)
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close) }
@@ -25,7 +28,7 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
     const kw = words(k.child)
     return `${childAge(k.child) ? `${kw.kid} ${childAge(k.child)} · ` : ''}${APPS[k.platform] || ''}${k.fromFile ? '' : ' · דוגמה'}`
   }
-  const choose = (fn) => () => { setOpen(false); fn() }
+  const choose = (fn) => () => { setOpen(false); setActionsFor(null); fn() }
 
   return (
     <div ref={box} className="relative">
@@ -41,12 +44,13 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
 
       {open && (
         <div role="menu" aria-label="בחירת ילד/ה"
-          className="absolute end-0 top-full z-20 mt-2 w-[260px] overflow-hidden rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(17,24,39,.12)]">
+          className="absolute end-0 top-full z-20 mt-2 w-[260px] rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(17,24,39,.12)]">
           {kids.map((k) => {
             const on = k.id === kid.id
             const name = words(k.child).name
+            const more = actionsFor === k.id
             return (
-              <div key={k.id} className={`group flex items-center rounded-xl ${on ? 'bg-ind-soft' : 'hover:bg-soft'}`}>
+              <div key={k.id} className={`group relative flex items-center rounded-xl ${on ? 'bg-ind-soft' : 'hover:bg-soft'}`}>
                 <button type="button" role="menuitemradio" aria-checked={on} onClick={choose(() => onPick(k.id))}
                   className="flex flex-1 items-center gap-2.5 px-2.5 py-2 text-start">
                   <Avatar name={name} />
@@ -56,13 +60,32 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
                   </span>
                   {on && <span aria-hidden="true" className="font-extrabold text-ind">✓</span>}
                 </button>
-                <button type="button" role="menuitem" aria-label={`מחיקת ${name} מהרשימה`} title="מחיקה מהרשימה"
-                  onClick={() => window.confirm(`למחוק את ${name} ואת הדוחות שלו/ה מהמכשיר הזה?`) && onRemove(k.id)}
-                  className="me-1.5 grid size-8 place-items-center rounded-lg text-sub opacity-60 transition hover:bg-white hover:text-risk hover:opacity-100 group-hover:opacity-100">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                <button type="button" aria-haspopup="menu" aria-expanded={more} aria-label={`פעולות על ${name}`} title="עוד פעולות"
+                  onClick={() => setActionsFor(more ? null : k.id)}
+                  className={`me-1.5 grid size-8 place-items-center rounded-lg text-sub transition hover:bg-white hover:text-ind ${more ? 'bg-white text-ind' : ''}`}>
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="12" cy="19" r="1.8" />
                   </svg>
                 </button>
+                {more && (
+                  <div role="menu" aria-label={`פעולות על ${name}`}
+                    className="absolute end-1.5 top-[calc(100%-4px)] z-30 w-[150px] rounded-xl border border-line bg-white p-1 shadow-[0_10px_24px_rgba(17,24,39,.14)]">
+                    <button type="button" role="menuitem" onClick={choose(() => onEdit(k.id))}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-[15px] font-bold text-ink hover:bg-soft">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+                      </svg>
+                      עריכה
+                    </button>
+                    <button type="button" role="menuitem" onClick={choose(() => setToDelete(k))}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-start text-[15px] font-bold text-risk hover:bg-risk/10">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+                      </svg>
+                      מחיקה
+                    </button>
+                  </div>
+                )}
               </div>
             )
           })}
@@ -74,6 +97,11 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
           </button>
         </div>
       )}
+      <ConfirmDialog open={!!toDelete}
+        title={toDelete ? `למחוק את ${words(toDelete.child).name}?` : ''}
+        text="כל הדוחות וההגדרות של הילד/ה יימחקו מהמכשיר הזה. אי אפשר לבטל את זה."
+        onConfirm={() => { onRemove(toDelete.id); setToDelete(null) }}
+        onCancel={() => setToDelete(null)} />
     </div>
   )
 }

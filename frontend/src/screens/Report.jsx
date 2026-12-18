@@ -70,7 +70,7 @@ function PeriodSwitch({ period, onPeriod, canMonth }) {
   )
 }
 
-export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, onRemove, onNew, onHelp, onSettings }) {
+export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, onEdit, onRemove, onNew, onHelp, onSettings }) {
   const isSample = !kid.fromFile
   const r = kid.reports?.[period] || kid.reports?.week
   const P = PERIODS[r?.period || period]
@@ -90,7 +90,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
     document.getElementById(`topic-${name}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }, [topics])
 
-  const menu = <KidMenu kid={kid} kids={kids} onPick={onPick} onAdd={onAddKid} onRemove={onRemove} />
+  const menu = <KidMenu kid={kid} kids={kids} onPick={onPick} onAdd={onAddKid} onEdit={onEdit} onRemove={onRemove} />
   if (!r) return (
     <><Header>{menu}</Header><div className="py-16 text-center"><p className="mb-3">לא מצאנו את הדוח הזה.</p>
       <button type="button" className="font-bold text-ind underline" onClick={onNew}>להעלות קובץ חדש</button></div></>
