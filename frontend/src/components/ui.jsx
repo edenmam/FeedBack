@@ -1,3 +1,5 @@
+import { AccountBadge } from './Account'
+
 // Small building blocks shared by all screens
 
 export function Page({ children, wide = false }) {
@@ -11,6 +13,7 @@ export function Header({ children }) {
         <div className="flex min-h-[64px] items-center gap-4">
           <img src="/logo.png" alt="FeedBack" className="h-9 w-auto sm:h-11" />
           <div className="ms-auto text-start text-sm text-sub sm:text-end" dir="rtl">{children}</div>
+          <AccountBadge />
         </div>
       </Page>
     </header>
