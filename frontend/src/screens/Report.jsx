@@ -9,6 +9,7 @@ import RiskMeter from '../components/charts/RiskMeter'
 import MinutesPerDay from '../components/charts/MinutesPerDay'
 import HoursBar from '../components/charts/HoursBar'
 import WeeksChart from '../components/charts/WeeksChart'
+import CompareCard from '../components/CompareCard'
 import TopicRow from '../components/TopicRow'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
@@ -205,6 +206,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                 ))}
               </div>
             </div>
+            {/* this period vs. the one before; reports saved before this feature have no `compare` at all: show nothing */}
+            {r.compare !== undefined && <div className="lg:col-span-12"><CompareCard report={r} P={P} /></div>}
           </div>
         </Section>
 

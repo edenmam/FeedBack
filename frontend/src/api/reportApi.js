@@ -6,7 +6,8 @@ import mockReport from '../mocks/report.json'
 import mockMonth from '../mocks/report-month.json' // monthly fixture, made by sample-data/make-month-sample.js
 import sampleWeek from '../../../docs/parsed-example.json' // the sample week, parsed (שירה, 9)
 import { readExport } from '../lib/readExport'
-import { analyzeWeek } from '../lib/parsers'
+import { analyzeWeek, comparePeriods, periodBefore, safetyOf } from '../lib/parsers'
+import compareSample from '../mocks/compare.json' // the sample's period before, by the same code (sample-data/make-month-sample.js)
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 const copy = (o) => JSON.parse(JSON.stringify(o))
@@ -45,11 +46,27 @@ function fromParsed(parsed, child, period) {
 export function sampleReport({ child, platform, period = 'week' }) {
   if (period === 'month') {
     const base = copy(mockMonth)
-    return { ...base, period, platform: platform || base.platform, child: { ...base.child, ...child } }
+    return withSampleCompare({ ...base, period, platform: platform || base.platform, child: { ...base.child, ...child } })
   }
   const parsed = copy(sampleWeek)
   parsed.child = { ...parsed.child, ...child }
-  return fromParsed(parsed, child, period)
+  return withSampleCompare(fromParsed(parsed, child, period))
+}
+
+// This period next to the one before, from the same file: `wide` is the file read for twice the period.
+// The period before goes through the same analysis as this one, so its safety numbers are real.
+// null = the file does not go back far enough; the report then says how to get a longer file.
+export function compareOf(wide, report, days) {
+  const viewing = comparePeriods(wide, days)
+  const prev = periodBefore(wide, days)
+  if (!viewing || !prev) return null
+  return { ...viewing, safety: { cur: safetyOf(report), prev: safetyOf(analyzeWeek(prev)) } }
+}
+
+// The sample has no file to read again, so its period before comes ready from mocks/compare.json
+function withSampleCompare(report) {
+  const s = compareSample[report.period]
+  return { ...report, compare: s ? { cur: s.cur, prev: s.prev, safety: { cur: safetyOf(report), prev: s.safetyPrev } } : null }
 }
 
 // Build one report. `file` null = the sample report (week: mocks/report.json, month: mocks/report-month.json).
@@ -61,6 +78,8 @@ export async function analyzeExport({ file, child, platform, period = 'week', fa
   }
 
   // keep the loading steps readable the first time; switching week/month later is quick
-  const [parsed] = await Promise.all([readExport(file, child, PERIOD_DAYS[period]), wait(fast ? 250 : 2400)])
-  return { ...fromParsed(parsed, child, period), fromFile: true } // the report says it was built from the parent's file
+  const days = PERIOD_DAYS[period]
+  const [parsed, wide] = await Promise.all([readExport(file, child, days), readExport(file, child, days * 2), wait(fast ? 250 : 2400)])
+  const report = fromParsed(parsed, child, period)
+  return { ...report, compare: compareOf(wide, report, days), fromFile: true } // the report says it was built from the parent's file
 }

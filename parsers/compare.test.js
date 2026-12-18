@@ -36,3 +36,47 @@ test("no comparison when the file has only one week", () => {
   assert.equal(c.videos.change, null);
   assert.ok(c.videos.now > 0);
 });
+
+// ---------- this period vs. the one before, with the real analysis ----------
+const { comparePeriods, periodBefore, safetyOf } = require("./compare");
+const { analyzeWeek } = require("./analyze");
+const month = require(path.join(__dirname, "..", "sample-data", "age9-month", "user_data_tiktok.json"));
+
+test("the week before is its own contract 1, with stats like the parser's", () => {
+  const wide = parseTikTok(month, { name: "שירה", age: 9, gender: "f" }, 14);
+  const prev = periodBefore(wide, 7);
+  assert.deepEqual(prev.range, { from: "2026-11-26", to: "2026-12-02" });
+  // the week before, read by the parser itself, gives the same numbers
+  const cur = parseTikTok(month, {}, 7);
+  assert.equal(prev.stats.videos + cur.stats.videos, wide.stats.videos);
+  assert.equal(prev.stats.minutesPerDay.length, 7);
+  assert.equal(prev.stats.hours.flat().reduce((a, b) => a + b, 0), prev.stats.videos);
+  assert.ok(prev.watched.every(w => w.time.slice(0, 10) <= "2026-12-02"));
+  // and the analysis can score it
+  const report = analyzeWeek(prev);
+  assert.ok(report.safetyScore >= 0 && report.safetyScore <= 100);
+});
+
+test("comparePeriods gives both weeks' viewing", () => {
+  const c = comparePeriods(parseTikTok(month, {}, 14), 7);
+  assert.equal(c.cur.from, "2026-12-03");
+  assert.equal(c.cur.videos, 1729);
+  assert.equal(c.prev.days, 7);
+  assert.ok(c.prev.videos > 0 && c.prev.videos < c.cur.videos);
+});
+
+test("a file that starts inside the period before: skip the cut first day, compare when at least half is there", () => {
+  const wide = parseTikTok(month, {}, 14);
+  const from = day => ({ ...wide, watched: wide.watched.filter(w => w.time >= day), searches: wide.searches.filter(s => s.time >= day) });
+  // the file starts on 27 November: that day is cut, so the week before is 28.11 - 2.12, 5 days, enough
+  assert.equal(periodBefore(from("2026-11-27"), 7).range.from, "2026-11-28");
+  // the file starts on 30 November: only 2 full days before this week -> no comparison
+  assert.equal(periodBefore(from("2026-11-30"), 7), null);
+  assert.equal(comparePeriods(from("2026-11-30"), 7), null);
+});
+
+test("safetyOf reads the same fields from any report", () => {
+  const s = safetyOf({ safetyScore: 55, topics: [{ level: "green", percent: 60 }, { level: "red", percent: 40 }],
+    alerts: [{ level: "red", type: "message" }, { level: "red", type: "search" }, { level: "yellow", type: "night" }], areas: { sleep: 50 } });
+  assert.deepEqual(s, { safetyScore: 55, okPercent: 60, urgent: 2, suspicious: 1, areas: { sleep: 50 } });
+});
