@@ -6,5 +6,9 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   // the team's parsers live in ../parsers, outside this folder
-  server: { fs: { allow: ['..'] } },
+  server: {
+    fs: { allow: ['..'] },
+    // /api goes to the backend (node server.js, port 5180): stored reports from Supabase
+    proxy: { '/api': 'http://localhost:5180' },
+  },
 })

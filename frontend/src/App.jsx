@@ -25,10 +25,11 @@ async function buildReports({ file, child, platform }) {
 
 // Four screens, switched with simple state: guide → upload → loading → report.
 // The parent can have several children: each upload adds a child (or updates the child with the same name),
-// and the report has a menu to switch between them. Children and their reports are kept in this browser.
-export default function App() {
+// and the report has a menu to switch between them. Children and their reports are kept in this browser,
+// or, for a logged-in parent, in Supabase: then Root passes them in as `initial` and saves them with `persist`.
+export default function App({ initial, persist = saveKids }) {
   const [saved] = useState(() => {
-    const s = loadKids()
+    const s = initial ?? loadKids()
     // #report with nothing saved yet: show the sample child, so the link always works in a demo
     if (!s.kids.length && location.hash === '#report') {
       const child = toChild(SAMPLE_FORM)
@@ -49,7 +50,7 @@ export default function App() {
   const [period, setPeriod] = useState('week')
   const [error, setError] = useState(null)
 
-  useEffect(() => saveKids(kids, activeId), [kids, activeId])
+  useEffect(() => persist(kids, activeId), [kids, activeId]) // eslint-disable-line react-hooks/exhaustive-deps -- persist is fixed
 
   const go = (s) => { setScreen(s); history.replaceState(null, '', s === 'loading' ? '#upload' : `#${s}`); window.scrollTo(0, 0) }
 
