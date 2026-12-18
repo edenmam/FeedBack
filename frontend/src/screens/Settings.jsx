@@ -55,15 +55,15 @@ export default function Settings({ kid, otherNames = [], onSave, onBack }) {
             </label>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <label className="grid gap-1.5 font-bold">תאריך לידה
-                <input className={field} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)}
+              <label className="grid content-start gap-1.5 font-bold">תאריך לידה
+                <input className={`${field} h-12`} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)}
                   min={isoDay(new Date(today.getFullYear() - 18, today.getMonth(), today.getDate()))} max={isoDay(today)} />
                 <span className="text-[14px] font-normal text-sub">
                   {age != null ? `גיל ${age}. ` : ''}{birthday ? 'הגיל מתעדכן לבד בכל יום הולדת.' : 'הגיל מחושב מתאריך הלידה.'}
                 </span>
               </label>
-              <label className="grid gap-1.5 font-bold">בן או בת
-                <select className={field} value={gender} onChange={(e) => setGender(e.target.value)}>
+              <label className="grid content-start gap-1.5 font-bold">בן או בת
+                <select className={`${field} h-12`} value={gender} onChange={(e) => setGender(e.target.value)}>
                   <option value="f">בת</option>
                   <option value="m">בן</option>
                 </select>
