@@ -49,7 +49,9 @@ function WithLogin() {
     last.current = kids
     syncCloudKids(before, kids, activeId).then(() => setSaveError(false)).catch((e) => { console.error(e); setSaveError(true) })
   }
-  const account = { email: session.user.email, onSignOut: () => supabase.auth.signOut() }
+  // the name from Google (SSO) when there is one, otherwise the email
+  const meta = session.user.user_metadata || {}
+  const account = { name: meta.full_name || meta.name || session.user.email, email: session.user.email, onSignOut: () => supabase.auth.signOut() }
 
   return (
     <AccountContext.Provider value={account}>
