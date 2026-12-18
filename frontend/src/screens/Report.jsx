@@ -10,6 +10,7 @@ import MinutesPerDay from '../components/charts/MinutesPerDay'
 import HoursBar from '../components/charts/HoursBar'
 import WeeksChart from '../components/charts/WeeksChart'
 import TopicRow from '../components/TopicRow'
+import { childAge } from '../lib/age'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
 import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
@@ -90,7 +91,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   )
 
   const w = words(r.child)
-  const tip = weeklyTip(Number(kid.child.age) || 9)
+  const tip = weeklyTip(childAge(kid.child) || 9)
   const trends = trendsOf(kid.history || []) // a few weeks only, cheap enough to count on every render
   const pat = r?.patterns // only reports built from a file have patterns
   const st = r.stats || {}
@@ -329,7 +330,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         )}
 
         {/* 6. weekly tip: changes every Sunday, even without a new report */}
-        <Section kicker="טיפ השבוע" title={`רעיון לשבוע הזה${kid.child.age ? `, לגיל ${kid.child.age}` : ''}`}>
+        <Section kicker="טיפ השבוע" title={`רעיון לשבוע הזה${childAge(kid.child) ? `, לגיל ${childAge(kid.child)}` : ''}`}>
           <div className="card mt-3 grid gap-4 md:grid-cols-2">
             <p className="text-[17px] leading-relaxed"><span aria-hidden="true">💡 </span>{tip.tip}</p>
             <p className="rounded-[14px] bg-[#efeafd] p-4 text-[17px] leading-relaxed">

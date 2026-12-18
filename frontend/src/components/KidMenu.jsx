@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { APPS, words } from '../lib/report'
+import { childAge } from '../lib/age'
 
 const Avatar = ({ name, size = 'size-9' }) => (
   <span aria-hidden="true" className={`grid ${size} flex-none place-items-center rounded-full bg-ind-soft text-[15px] font-extrabold text-ind`}>
@@ -22,7 +23,7 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onRemove }) {
   const w = words(kid.child)
   const line = (k) => {
     const kw = words(k.child)
-    return `${k.child.age ? `${kw.kid} ${k.child.age} · ` : ''}${APPS[k.platform] || ''}${k.fromFile ? '' : ' · דוגמה'}`
+    return `${childAge(k.child) ? `${kw.kid} ${childAge(k.child)} · ` : ''}${APPS[k.platform] || ''}${k.fromFile ? '' : ' · דוגמה'}`
   }
   const choose = (fn) => () => { setOpen(false); fn() }
 
