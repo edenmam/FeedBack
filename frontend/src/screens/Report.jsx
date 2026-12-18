@@ -169,7 +169,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         <Page wide>
           <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
             <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              <Button variant="ghost" onClick={onSettings}>⚙️ הגדרות של {w.name}</Button>
               <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
               <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
             </div>
@@ -355,7 +356,6 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <p className="text-sub">מעלים קובץ חדש ומקבלים דוח מעודכן.</p>
             <Button onClick={onNew} className="w-full sm:w-auto">דוח חדש ←</Button>
             <div className="mt-2 flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
-              <Button variant="ghost" onClick={onSettings}>⚙️ הגדרות של {w.name}</Button>
               <Button variant="ghost" onClick={onHelp}>🆘 משהו מדאיג? עזרה ומוקד 105</Button>
             </div>
             <img src="/logo.png" alt="FeedBack" className="mt-6 h-7 w-auto" />
