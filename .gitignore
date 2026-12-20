@@ -18,3 +18,11 @@ node_modules/
 # any env file with secrets (.env.local, .env.production, ...); only the example may be committed
 .env.*
 !.env.example
+
+# build output, test coverage, logs and OS files
+frontend/dist/
+coverage/
+*.log
+.DS_Store
+# local AI reports made for demos (they can quote a child's messages)
+demo-report/

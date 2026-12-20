@@ -1,0 +1,14 @@
+{
+  "name": "feedback",
+  "private": true,
+  "description": "FeedBack: parent reports from a child's TikTok, Instagram or YouTube export. Scripts for the whole repo; the dependencies are in backend/ and frontend/.",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "setup": "npm --prefix backend install && npm --prefix frontend install",
+    "start": "node backend/src/server.js",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "test": "node --test \"backend/test/*.test.js\" \"parsers/*.test.js\""
+  }
+}
