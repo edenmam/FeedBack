@@ -51,17 +51,20 @@ Never commit `.env` or `.env.local`, and never use the secret (service_role) key
 node server.js
 ```
 
-Then open http://localhost:5180
+Then open http://localhost:5180 (it goes to http://localhost:5180/legacy/)
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `frontend/` | The new FeedBack app (React). See "Run the new app" above |
-| `index.html` | The old single-page report (upload a TikTok export or see sample data) |
-| `mock-feedback.html` | Mockup of the new FeedBack design (issue #26) |
-| `logo.png` | FeedBack logo |
-| `server.js` | Tiny local server |
+| `public/legacy/index.html` | The old single-page report (upload a TikTok export or see sample data) |
+| `public/legacy/mock-feedback.html` | Mockup of the new FeedBack design (issue #26) |
+| `public/legacy/prototype.html` | Clickable prototype: guide → upload → report |
+| `public/legacy/logo.png` | FeedBack logo |
+| `public/` | The only folder `server.js` serves over HTTP |
+| `server.js` | Local server: the pages in `public/`, `POST /api/analyze`, and the Supabase routes |
+| `backend/src/` | Server code: `config/` (settings and `.env`) and `utils/` |
 | `sample-data/` | **Fake** TikTok exports for demos and tests: `age5` (boy, 5) and `age9` (girl, 9). Rebuild with `node sample-data/make-sample.js` |
 
 ## Privacy

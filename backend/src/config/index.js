@@ -20,6 +20,7 @@ module.exports = {
   paths: {
     root: ROOT,
     exampleReport: path.join(ROOT, "docs", "report-example.json"),
+    public: path.join(ROOT, "public"), // the only folder served over HTTP
   },
   openai: {
     apiKey,

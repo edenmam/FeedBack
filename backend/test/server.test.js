@@ -46,12 +46,31 @@ const post = (p, body) => fetch(base + p, { method: "POST", headers: { "Content-
 
 // ---------- static files ----------
 
-test("serves the public pages", async () => {
-  for (const [p, type] of [["/", "text/html"], ["/index.html", "text/html"], ["/mock-feedback.html", "text/html"], ["/prototype.html", "text/html"], ["/logo.png", "image/png"]]) {
+test("serves the pages in public/legacy/", async () => {
+  for (const [p, type] of [["/legacy/", "text/html"], ["/legacy/index.html", "text/html"], ["/legacy/mock-feedback.html", "text/html"], ["/legacy/prototype.html", "text/html"], ["/legacy/logo.png", "image/png"]]) {
     const r = await get(p);
     assert.equal(r.status, 200, p);
     assert.match(r.headers.get("content-type"), new RegExp(type), p);
   }
+});
+
+test("the old addresses redirect to public/legacy/, keeping the query", async () => {
+  const redirects = {
+    "/": "/legacy/",
+    "/index.html": "/legacy/index.html",
+    "/mock-feedback.html?name=x&g=f": "/legacy/mock-feedback.html?name=x&g=f",
+    "/prototype.html": "/legacy/prototype.html",
+    "/logo.png": "/legacy/logo.png",
+  };
+  for (const [from, to] of Object.entries(redirects)) {
+    const r = await fetch(base + from, { redirect: "manual" });
+    assert.equal(r.status, 302, from);
+    assert.equal(r.headers.get("location"), to, from);
+  }
+  // and following it lands on the page
+  const r = await get("/");
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get("content-type"), /text\/html/);
 });
 
 test("never serves .env or other repo files", async () => {
@@ -60,6 +79,8 @@ test("never serves .env or other repo files", async () => {
     "/docs/report-example.json", "/sample-data/age9/user_data_tiktok.json", "/package.json",
     "/..%2f.env", "/%2e%2e/.env", "/./.env", "/%2e/.env", "/.%65nv", "/logo.png/../.env", "/backend/../.env",
     "/index.html%00.env",
+    "/legacy/../.env", "/legacy/..%2f..%2f.env", "/legacy/%2e%2e/%2e%2e/.env", "/legacy/..\\..\\.env", "/legacy/.env",
+    "/public/legacy/index.html", "/legacy/index.html%00.png", "/legacy",
   ];
   for (const p of blocked) {
     const r = await get(p);

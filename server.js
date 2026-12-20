@@ -18,12 +18,17 @@ const USE_AI = config.openai.enabled; // otherwise: mock mode
 const MODEL = config.openai.model;
 const EXAMPLE_FILE = config.paths.exampleReport;
 
-// The only files served over HTTP. Everything else in the repo (.env, server code, sample data) is never sent.
-// shortcut: an allow-list until the pages move to public/ (architecture plan, step 3)
-const serveStatic = createStatic({
-  dir: config.paths.root,
-  allow: new Set(["index.html", "mock-feedback.html", "prototype.html", "logo.png"]),
-});
+// Only public/ is served over HTTP. Everything else in the repo (.env, server code, sample data) is never sent.
+const serveStatic = createStatic({ dir: config.paths.public });
+
+// The old single-page report and mockups now live in public/legacy/. The old addresses still work.
+const REDIRECTS = {
+  "/": "/legacy/",
+  "/index.html": "/legacy/index.html",
+  "/mock-feedback.html": "/legacy/mock-feedback.html",
+  "/prototype.html": "/legacy/prototype.html",
+  "/logo.png": "/legacy/logo.png",
+};
 
 const server = http
   .createServer(async (req, res) => {
@@ -41,6 +46,11 @@ const server = http
       return handleAnalyze(req, res);
     }
 
+    if (REDIRECTS[urlPath]) {
+      const query = req.url.includes("?") ? req.url.slice(req.url.indexOf("?")) : ""; // keeps ?name=... for mock-feedback.html
+      res.writeHead(302, { Location: REDIRECTS[urlPath] + query });
+      return res.end();
+    }
     serveStatic(res, urlPath);
   });
 
