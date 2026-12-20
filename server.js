@@ -12,8 +12,9 @@ const ROOT = __dirname;
 try {
   process.loadEnvFile(path.join(ROOT, ".env"));
 } catch (e) {
-  /* no .env: mock mode */
+  /* no .env: mock mode, and the Supabase routes answer 503 */
 }
+const supabase = require("./backend/supabase");
 
 const PORT = process.env.PORT || 5180;
 const API_KEY = (process.env.OPENAI_API_KEY || "").trim();
@@ -38,7 +39,9 @@ const TYPES = {
 const PUBLIC_FILES = new Set(["index.html", "mock-feedback.html", "prototype.html", "logo.png"]);
 
 http
-  .createServer((req, res) => {
+  .createServer(async (req, res) => {
+    // stored children and reports from Supabase, for the logged-in parent (backend/supabase.js)
+    if (req.url.startsWith("/api/") && (await supabase.handle(req, res, new URL(req.url, "http://localhost")))) return;
     let urlPath;
     try {
       urlPath = decodeURIComponent(req.url.split("?")[0]);

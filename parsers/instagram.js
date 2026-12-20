@@ -2,16 +2,26 @@
 // Instagram gives a folder of many small files, so this takes a list of them (parsed or as text), in any order.
 // Each file is recognised by the field names Instagram uses in code (impressions_history_videos_watched, searches_keyword, ...),
 // and values are read by position, not by label, because labels ("Author", "Time") are translated in other languages.
-// shortcut: built from Instagram's documented export format, not yet checked against a real export; test one before the demo
+// Real exports from late 2026 use a newer shape: each file is a bare list of { timestamp, label_values } rows, so the
+// file name (videos_watched.json, liked_posts.json, ...) is the only thing that says what the rows are. The browser passes
+// { path, text } for each file for that reason; the older keyed shape is still read too.
 
 // Instagram does not record watch time, so minutes are estimated like TikTok
 const SEC_PER_VIDEO = 24;
 
 function parseInstagram(files, child = {}, days = 7) {
   // Accept one file or a list; files that arrived as text are turned into objects
-  const list = (Array.isArray(files) ? files : [files]).map(f => (typeof f === "string" ? JSON.parse(f) : f));
+  // Each item may be a parsed file, its text, or { path, text } (the path says what a bare list of rows is)
+  const list = [], named = [];
+  for (const f of Array.isArray(files) ? files : [files]) {
+    const named1 = f && typeof f === "object" && typeof f.path === "string" && "text" in f;
+    const data = named1 ? f.text : f;
+    const file = typeof data === "string" ? JSON.parse(data) : data;
+    list.push(file);
+    if (named1) named.push({ name: f.path.split("/").pop().toLowerCase(), file });
+  }
 
-  let watched = [], searches = [], messages = [];
+  let watched = [], searches = [], messages = [], likes = [], comments = [];
   let me = null; // the child's display name, to tell who sent each message
   const threads = [];
 
@@ -21,7 +31,7 @@ function parseInstagram(files, child = {}, days = 7) {
     for (const key of ["impressions_history_videos_watched", "impressions_history_posts_seen"]) {
       for (const row of file[key] || []) {
         const time = rowTime(row);
-        if (time) watched.push({ time, link: null, title: null });
+        if (time) watched.push({ time, link: null, title: null, author: rowText(row) }); // author: the account that posted it
       }
     }
     // Searches: words, accounts and hashtags
@@ -31,10 +41,44 @@ function parseInstagram(files, child = {}, days = 7) {
         if (time && text) searches.push({ time, text });
       }
     }
+    // Likes (liked_posts.json): the account that posted is the row's title
+    for (const row of file.likes_media_likes || []) {
+      const ts = row.string_list_data?.[0]?.timestamp;
+      if (ts) likes.push({ time: toIsraelTime(ts * 1000), author: fixText(row.title) || null });
+    }
+    // Comments the child wrote: post_comments_1.json is a bare list of rows, reels comments sit under a key.
+    // The comment is the first text in the row (then the post's owner, then the time).
+    const commentRows = Array.isArray(file) ? file.filter(r => r?.string_map_data) : file.comments_reels_comments || [];
+    for (const row of commentRows) {
+      const time = rowTime(row), text = rowText(row);
+      if (time && text) comments.push({ time, text });
+    }
     // The child's own name, from personal_information.json
     if (file.profile_user) me = fixText(rowValues(file.profile_user[0]).find(v => v.label === "Name" || v.label === "שם")?.value ?? me);
     // A chat: message_1.json has participants and messages
     if (Array.isArray(file.messages) && Array.isArray(file.participants)) threads.push(file);
+  }
+
+  // The newer shape: bare lists of { timestamp, label_values } rows, told apart by the file name
+  for (const { name, file } of named) {
+    if (!Array.isArray(file)) continue;
+    const rows = file.filter(r => r && Array.isArray(r.label_values));
+    if (name === "videos_watched.json" || name === "posts_viewed.json") {
+      for (const row of rows) {
+        const time = rowTime(row);
+        if (time) watched.push({ time, link: null, title: null, author: ownerOf(row) });
+      }
+    } else if (name === "liked_posts.json") {
+      for (const row of rows) {
+        const time = rowTime(row);
+        if (time) likes.push({ time, author: ownerOf(row) });
+      }
+    } else if (name === "recent_searches.json" || /^(word_or_phrase|tag|profile)_searches\.json$/.test(name)) {
+      for (const row of rows) {
+        const time = rowTime(row), text = rowText(row);
+        if (time && text) searches.push({ time, text });
+      }
+    }
   }
 
   // If the name was not in the files, the child is the one person who is in every chat
@@ -54,7 +98,7 @@ function parseInstagram(files, child = {}, days = 7) {
 
   // Oldest first, like the other parsers
   const byTime = (a, b) => a.time.localeCompare(b.time);
-  watched.sort(byTime); searches.sort(byTime); messages.sort(byTime);
+  watched.sort(byTime); searches.sort(byTime); messages.sort(byTime); likes.sort(byTime); comments.sort(byTime);
 
   // Keep only the last week of the file, so the report is about one week
   if (days) {
@@ -62,6 +106,8 @@ function parseInstagram(files, child = {}, days = 7) {
     watched = watched.filter(x => x.time >= from);
     searches = searches.filter(x => x.time >= from);
     messages = messages.filter(x => x.time >= from);
+    likes = likes.filter(x => x.time >= from);
+    comments = comments.filter(x => x.time >= from);
   }
 
   if (!watched.length && !searches.length && !messages.length) {
@@ -98,6 +144,8 @@ function parseInstagram(files, child = {}, days = 7) {
     watched,
     searches,
     messages,
+    likes,
+    comments,
   };
 }
 
@@ -105,13 +153,21 @@ function parseInstagram(files, child = {}, days = 7) {
 // { string_map_data: { "Time": { timestamp }, "Search": { value } } } or { label_values: [{ label, value, timestamp_value }] }
 function rowValues(row) {
   if (!row) return [];
+  if (Array.isArray(row.string_list_data)) return row.string_list_data.map(v => ({ label: "", ...v, value: v.value ?? row.title }));
   if (row.string_map_data) return Object.entries(row.string_map_data).map(([label, v]) => ({ label, ...v }));
   if (Array.isArray(row.label_values)) return row.label_values.map(v => ({ ...v, timestamp: v.timestamp ?? v.timestamp_value }));
   return [];
 }
 const rowTime = row => {
-  const ts = rowValues(row).find(v => v.timestamp)?.timestamp ?? row?.timestamp;
+  const ts = row?.timestamp ?? rowValues(row).find(v => v.timestamp)?.timestamp;
   return ts ? toIsraelTime(ts * 1000) : null;
+};
+// Who posted it, in the newer shape: the "Owner" group of a row holds the account's Username (or Name)
+const ownerOf = row => {
+  const groups = (row.label_values || []).filter(v => Array.isArray(v.dict) && v.dict.some(d => Array.isArray(d.dict)));
+  const group = groups.find(v => v.title === "Owner") || groups.find(v => v.dict.some(d => d.dict.some(x => x.label === "Username")));
+  const inner = group?.dict.flatMap(d => d.dict || []) || [];
+  return fixText((inner.find(v => v.label === "Username") || inner.find(v => v.value))?.value) || null;
 };
 const rowText = row => fixText(rowValues(row).find(v => typeof v.value === "string" && v.value)?.value ?? row?.title) || null;
 

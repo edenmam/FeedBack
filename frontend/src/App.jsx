@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { analyzeExport, sampleReport } from './api/reportApi'
 import { ExportError } from './lib/readExport'
-import { loadKids, saveKids } from './lib/savedKids'
+import { addWeek, loadKids, sampleHistory, saveKids } from './lib/savedKids'
 import Guide from './screens/Guide'
 import Upload from './screens/Upload'
 import Loading from './screens/Loading'
 import Report from './screens/Report'
+import Help from './screens/Help'
+import Settings from './screens/Settings'
+import { ageFrom, childAge } from './lib/age'
 
 const SAMPLE_FORM = { name: 'שירה', gender: 'f', age: '9', app: 'tiktok' }
 const toChild = (form) => ({ name: form.name.trim(), gender: form.gender, age: Number(form.age) })
@@ -22,15 +25,16 @@ async function buildReports({ file, child, platform }) {
 
 // Four screens, switched with simple state: guide → upload → loading → report.
 // The parent can have several children: each upload adds a child (or updates the child with the same name),
-// and the report has a menu to switch between them. Children and their reports are kept in this browser.
-export default function App() {
+// and the report has a menu to switch between them. Children and their reports are kept in this browser,
+// or, for a logged-in parent, in Supabase: then Root passes them in as `initial` and saves them with `persist`.
+export default function App({ initial, persist = saveKids }) {
   const [saved] = useState(() => {
-    const s = loadKids()
+    const s = initial ?? loadKids()
     // #report with nothing saved yet: show the sample child, so the link always works in a demo
     if (!s.kids.length && location.hash === '#report') {
       const child = toChild(SAMPLE_FORM)
       const reports = { week: sampleReport({ child, platform: 'tiktok' }), month: sampleReport({ child, platform: 'tiktok', period: 'month' }) }
-      return { kids: [{ id: 'sample', child, platform: 'tiktok', fromFile: false, reports }], activeId: 'sample' }
+      return { kids: [{ id: 'sample', child, platform: 'tiktok', fromFile: false, reports, history: sampleHistory(reports.week) }], activeId: 'sample' }
     }
     return s
   })
@@ -39,25 +43,29 @@ export default function App() {
   // a #guide / #upload / #report link opens that screen directly; with saved children, the app opens on the report
   const [screen, setScreen] = useState(() => {
     const hash = location.hash.slice(1)
-    if (['guide', 'upload', 'report'].includes(hash)) return hash
+    if (['guide', 'upload', 'report', 'help', 'settings'].includes(hash)) return hash
     return saved.kids.length ? 'report' : 'guide'
   })
   const [form, setForm] = useState(SAMPLE_FORM)
   const [period, setPeriod] = useState('week')
   const [error, setError] = useState(null)
 
-  useEffect(() => saveKids(kids, activeId), [kids, activeId])
+  useEffect(() => persist(kids, activeId), [kids, activeId]) // eslint-disable-line react-hooks/exhaustive-deps -- persist is fixed
 
   const go = (s) => { setScreen(s); history.replaceState(null, '', s === 'loading' ? '#upload' : `#${s}`); window.scrollTo(0, 0) }
 
   const start = async (file, platform) => {
-    const child = toChild(form)
-    const same = kids.find((k) => k.child.name === child.name) // the same name updates that child
+    const same = kids.find((k) => k.child.name === form.name.trim()) // the same name updates that child
+    // a birthday from the settings stays with the child, and the age follows it
+    const birthday = same?.child.birthday
+    const child = birthday ? { ...toChild(form), birthday, age: ageFrom(birthday) ?? Number(form.age) } : toChild(form)
     setError(null)
     go('loading')
     try {
       const reports = await buildReports({ file, child, platform: platform || form.app })
-      const kid = { id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports }
+      // keep the child's settings and weekly history when the same child gets a new report
+      const history = file ? addWeek(same?.history, reports.week) : sampleHistory(reports.week)
+      const kid = { ...same, id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports, history }
       setKids((ks) => (same ? ks.map((k) => (k.id === same.id ? kid : k)) : [...ks, kid]))
       setActiveId(kid.id)
       setPeriod('week')
@@ -70,7 +78,7 @@ export default function App() {
   const active = kids.find((k) => k.id === activeId) ?? kids[0]
   // "new report" for the same child: the form keeps their details; "add a child": an empty form
   const uploadFor = (kid) => {
-    setForm(kid ? { name: kid.child.name, gender: kid.child.gender, age: String(kid.child.age || 9), app: kid.platform } : { ...form, name: '' })
+    setForm(kid ? { name: kid.child.name, gender: kid.child.gender, age: String(childAge(kid.child) || 9), app: kid.platform } : { ...form, name: '' })
     go('upload')
   }
   const remove = (id) => {
@@ -80,14 +88,29 @@ export default function App() {
     if (!left.length) go('guide')
   }
 
+  // editing a child from the menu opens that child's settings (name, age, gender and prefs)
+  const edit = (id) => { setActiveId(id); go('settings') }
+
+  // settings change the child (also inside the saved reports, which show the age) and the child's prefs
+  const saveSettings = ({ child, prefs }) => {
+    const withChild = (rep) => rep && { ...rep, child: { ...rep.child, ...child } }
+    setKids((ks) => ks.map((k) => (k.id === active.id
+      ? { ...k, child, prefs, reports: { week: withChild(k.reports?.week), month: withChild(k.reports?.month) } }
+      : k)))
+    go('report')
+  }
+
+  if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
+  if (screen === 'settings' && active)
+    return <Settings key={active.id} kid={active} otherNames={kids.filter((k) => k.id !== active.id).map((k) => k.child.name)} onSave={saveSettings} onBack={() => go('report')} />
   if (screen === 'upload')
     return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} />
   if (screen === 'loading')
     return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
   if (screen === 'report' && active)
     return (
-      <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onRemove={remove}
-        onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} />
+      <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onEdit={edit} onRemove={remove}
+        onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} />
     )
   return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
 }

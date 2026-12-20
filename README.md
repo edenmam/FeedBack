@@ -33,6 +33,18 @@ If the page shows without styles after switching branches, stop the app, run `rm
 
 More detail (folders, where the mock data is, how to plug in the real API) is in [`frontend/README.md`](frontend/README.md).
 
+## Login and saved reports (Supabase, optional)
+
+Without Supabase keys the app runs as before: no login, everything kept in the browser. To turn on login:
+
+1. In Supabase → SQL Editor, run [`supabase/schema.sql`](supabase/schema.sql) once.
+2. Copy `frontend/.env.example` to `frontend/.env.local` and fill in the Project URL and publishable key.
+3. Copy `.env.example` to `.env` (repo root) with the same two values, for the backend.
+4. Run `cd backend && npm install` once, then `node server.js` from the repo root and, in `frontend/`, `npm run dev`. Open http://localhost:5173 and open an account.
+5. The backend reads a parent's saved reports at `GET /api/reports?kid=<id>&period=week` (with their login token).
+
+Never commit `.env` or `.env.local`, and never use the secret (service_role) key in the app.
+
 ## Run the old single-page report
 
 ```

@@ -1,0 +1,70 @@
+{
+  "week": {
+    "cur": {
+      "from": "2026-12-03",
+      "to": "2026-12-09",
+      "days": 7,
+      "videos": 1729,
+      "minutes": 692,
+      "nightPercent": 11,
+      "searches": 20,
+      "messages": 18
+    },
+    "prev": {
+      "from": "2026-11-26",
+      "to": "2026-12-02",
+      "days": 7,
+      "videos": 1353,
+      "minutes": 541,
+      "nightPercent": 11,
+      "searches": 14,
+      "messages": 0
+    },
+    "safetyPrev": {
+      "safetyScore": 56,
+      "okPercent": 100,
+      "urgent": 0,
+      "suspicious": 0,
+      "areas": {
+        "messages": 10,
+        "content": 55,
+        "sleep": 54,
+        "screenTime": 26
+      }
+    }
+  },
+  "month": {
+    "cur": {
+      "from": "2026-11-10",
+      "to": "2026-12-09",
+      "days": 30,
+      "videos": 5138,
+      "minutes": 2055,
+      "nightPercent": 11,
+      "searches": 56,
+      "messages": 18
+    },
+    "prev": {
+      "from": "2026-10-11",
+      "to": "2026-11-09",
+      "days": 30,
+      "videos": 2890,
+      "minutes": 1156,
+      "nightPercent": 11,
+      "searches": 32,
+      "messages": 0
+    },
+    "safetyPrev": {
+      "safetyScore": 33,
+      "okPercent": 88,
+      "urgent": 3,
+      "suspicious": 0,
+      "areas": {
+        "messages": 10,
+        "content": 100,
+        "sleep": 54,
+        "screenTime": 13
+      }
+    }
+  }
+}

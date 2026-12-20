@@ -1,3 +1,5 @@
+import { AccountBadge } from './Account'
+
 // Small building blocks shared by all screens
 
 export function Page({ children, wide = false }) {
@@ -11,6 +13,7 @@ export function Header({ children }) {
         <div className="flex min-h-[64px] items-center gap-4">
           <img src="/logo.png" alt="FeedBack" className="h-9 w-auto sm:h-11" />
           <div className="ms-auto text-start text-sm text-sub sm:text-end" dir="rtl">{children}</div>
+          <AccountBadge />
         </div>
       </Page>
     </header>
@@ -32,9 +35,11 @@ export function Lead({ children, className = '' }) {
 
 export function Button({ variant = 'main', className = '', ...props }) {
   const base = 'inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-6 text-[17px] font-extrabold cursor-pointer transition disabled:opacity-60'
-  const look = variant === 'main'
-    ? 'bg-ind text-white shadow-[0_6px_18px_rgba(91,75,224,.22)] hover:bg-ind-dark'
-    : 'border-2 border-[#dcd7fb] bg-white text-ind hover:bg-[#faf8ff]'
+  const look = {
+    main: 'bg-ind text-white shadow-[0_6px_18px_rgba(91,75,224,.22)] hover:bg-ind-dark',
+    ghost: 'border-2 border-[#dcd7fb] bg-white text-ind hover:bg-[#faf8ff]',
+    urgent: 'bg-risk text-white shadow-[0_6px_18px_rgba(239,68,68,.28)] hover:bg-[#dc2626]',
+  }[variant]
   return <button type="button" className={`${base} ${look} ${className}`} {...props} />
 }
 
