@@ -3,7 +3,7 @@ const fs = require("fs");
 const config = require("../config");
 const { daysBetween } = require("../utils/dates");
 const { findRisks } = require("../../../parsers/riskWords.js");
-const { SYSTEM_PROMPT } = require("../../../prompts.js");
+const { SYSTEM_PROMPT } = require("../prompts");
 const openai = require("./openai.client");
 const { applyRules } = require("./rules.service");
 

@@ -57,7 +57,7 @@ test("one call to /chat/completions, with the key, the model, the prompt and a J
   assert.equal(c.body.model, "test-model");
   assert.deepEqual(c.body.response_format, { type: "json_object" });
   assert.equal(c.body.messages[0].role, "system");
-  assert.match(c.body.messages[0].content, /JSON/);
+  assert.equal(c.body.messages[0].content, require("../src/prompts").SYSTEM_PROMPT);
 });
 
 test("the AI never gets the child's name field or the video links", async () => {

@@ -76,6 +76,7 @@ test("the old addresses redirect to public/legacy/, keeping the query", async ()
 test("never serves .env or other repo files", async () => {
   const blocked = [
     "/.env", "/.env.example", "/server.js", "/prompts.js", "/backend/supabase.js", "/parsers/analyze.js",
+    "/backend/src/config/index.js", "/backend/src/prompts/index.js", "/backend/src/services/openai.client.js",
     "/docs/report-example.json", "/sample-data/age9/user_data_tiktok.json", "/package.json",
     "/..%2f.env", "/%2e%2e/.env", "/./.env", "/%2e/.env", "/.%65nv", "/logo.png/../.env", "/backend/../.env",
     "/index.html%00.env",
