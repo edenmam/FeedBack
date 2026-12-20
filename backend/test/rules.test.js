@@ -1,4 +1,4 @@
-// Baseline tests for applyRules (backend/src/controllers/analyze.controller.js): what the server fixes in the AI's answer.
+// Baseline tests for applyRules (backend/src/services/rules.service.js): what the server fixes in the AI's answer.
 // They pin today's behaviour so the refactor can move the code without changing it. No OpenAI call.
 // Run from the repo root: node --test backend/test
 const test = require("node:test");
@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 process.env.OPENAI_API_KEY = "";
 process.env.SUPABASE_URL = "";
 process.env.SUPABASE_PUBLISHABLE_KEY = "";
-const { applyRules } = require("../src/controllers/analyze.controller");
+const { applyRules } = require("../src/services/rules.service");
 
 // The input the server sends to the AI, with riskWords written by hand so the test does not depend on the word list
 function input(over = {}) {

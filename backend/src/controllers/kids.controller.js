@@ -1,6 +1,6 @@
 // GET /api/kids and GET /api/reports: the logged-in parent's stored children and reports, from Supabase.
-// Same answers as backend/supabase.js handle(): 503 not set up, 401 no login, 400 no kid, 502 read failed.
-const supabase = require("../../supabase");
+// Answers: 503 Supabase not set up, 401 no login, 400 no kid, 502 read failed.
+const supabase = require("../services/supabase.service");
 const { sendJson } = require("../utils/http");
 
 // Checks Supabase and the login, then runs `read` with a client that reads as this parent

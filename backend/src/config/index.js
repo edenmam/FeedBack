@@ -1,6 +1,6 @@
 // All settings in one place. Loads the repo-root .env once (built into Node, no packages); no .env is fine.
 // A variable already in the environment wins over .env, even when it is empty (the tests rely on this).
-// Require this file before anything that reads process.env (backend/supabase.js reads SUPABASE_* when it is called).
+// Require this file before anything that reads process.env (services/supabase.service.js reads SUPABASE_* when it is called).
 const path = require("path");
 
 const ROOT = path.resolve(__dirname, "..", "..", "..");
