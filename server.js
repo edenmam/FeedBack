@@ -33,21 +33,31 @@ const TYPES = {
   ".png": "image/png",
 };
 
+// The only files served over HTTP. Everything else in the repo (.env, server code, sample data) is never sent.
+// shortcut: an allow-list until the pages move to public/ (architecture plan, step 3)
+const PUBLIC_FILES = new Set(["index.html", "mock-feedback.html", "prototype.html", "logo.png"]);
+
 http
   .createServer((req, res) => {
-    const urlPath = decodeURIComponent(req.url.split("?")[0]);
+    let urlPath;
+    try {
+      urlPath = decodeURIComponent(req.url.split("?")[0]);
+    } catch {
+      return sendJson(res, 400, { error: "bad URL" }); // e.g. "/%E0%A4%A"
+    }
     if (urlPath === "/api/analyze") {
       if (req.method !== "POST")
         return sendJson(res, 405, { error: "use POST" });
       return handleAnalyze(req, res);
     }
 
-    // Static files
-    const file = path.join(ROOT, urlPath === "/" ? "index.html" : urlPath);
-    if (!file.startsWith(ROOT)) {
-      res.writeHead(403);
-      return res.end();
+    // Static files: only names in PUBLIC_FILES, at the top level of the repo
+    const name = urlPath === "/" ? "index.html" : urlPath.slice(1);
+    if (!PUBLIC_FILES.has(name)) {
+      res.writeHead(404);
+      return res.end("not found");
     }
+    const file = path.join(ROOT, name);
     fs.readFile(file, (err, data) => {
       if (err) {
         res.writeHead(404);
