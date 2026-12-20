@@ -38,7 +38,7 @@ const TYPES = {
 // shortcut: an allow-list until the pages move to public/ (architecture plan, step 3)
 const PUBLIC_FILES = new Set(["index.html", "mock-feedback.html", "prototype.html", "logo.png"]);
 
-http
+const server = http
   .createServer(async (req, res) => {
     // stored children and reports from Supabase, for the logged-in parent (backend/supabase.js)
     if (req.url.startsWith("/api/") && (await supabase.handle(req, res, new URL(req.url, "http://localhost")))) return;
@@ -71,8 +71,11 @@ http
       });
       res.end(data);
     });
-  })
-  .listen(PORT, () =>
+  });
+
+// node server.js starts listening; the tests require this file and start it themselves
+if (require.main === module)
+  server.listen(PORT, () =>
     console.log(
       `FeedBack running at http://localhost:${PORT} (${USE_AI ? "AI: " + MODEL : "mock mode, no OpenAI key"})`,
     ),
@@ -613,3 +616,5 @@ function sendJson(res, status, obj) {
   res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
   res.end(JSON.stringify(obj));
 }
+
+module.exports = { server, applyRules };
