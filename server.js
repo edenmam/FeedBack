@@ -2,41 +2,28 @@
 // Serves the site files, and POST /api/analyze turns contract 1 (parser output) into contract 2 (report).
 const http = require("http");
 const fs = require("fs");
-const path = require("path");
+// config first: it loads .env, which backend/supabase.js reads
+const config = require("./backend/src/config");
+const { readBody, sendJson } = require("./backend/src/utils/http");
+const { createStatic } = require("./backend/src/utils/static");
+const { daysBetween } = require("./backend/src/utils/dates");
 const { findRisks } = require("./parsers/riskWords.js");
 const { SYSTEM_PROMPT } = require("./prompts.js");
-
-const ROOT = __dirname;
-
-// Read OPENAI_API_KEY / OPENAI_BASE_URL from .env (built into Node, no packages). No .env file is fine.
-try {
-  process.loadEnvFile(path.join(ROOT, ".env"));
-} catch (e) {
-  /* no .env: mock mode, and the Supabase routes answer 503 */
-}
 const supabase = require("./backend/supabase");
 
-const PORT = process.env.PORT || 5180;
-const API_KEY = (process.env.OPENAI_API_KEY || "").trim();
-const BASE_URL = (process.env.OPENAI_BASE_URL || "https://api.openai.com/v1")
-  .trim()
-  .replace(/\/+$/, "");
-const USE_AI = API_KEY.startsWith("sk-") && API_KEY.length > 3; // otherwise: mock mode
-const MODEL = (process.env.OPENAI_MODEL || "gpt-4o").trim(); // set OPENAI_MODEL in .env to try another model (e.g. gpt-4o-mini, cheaper)
-const EXAMPLE_FILE = path.join(ROOT, "docs", "report-example.json");
-
-const TYPES = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript",
-  ".css": "text/css",
-  ".json": "application/json",
-  ".mp4": "video/mp4",
-  ".png": "image/png",
-};
+const PORT = config.port;
+const API_KEY = config.openai.apiKey;
+const BASE_URL = config.openai.baseUrl;
+const USE_AI = config.openai.enabled; // otherwise: mock mode
+const MODEL = config.openai.model;
+const EXAMPLE_FILE = config.paths.exampleReport;
 
 // The only files served over HTTP. Everything else in the repo (.env, server code, sample data) is never sent.
 // shortcut: an allow-list until the pages move to public/ (architecture plan, step 3)
-const PUBLIC_FILES = new Set(["index.html", "mock-feedback.html", "prototype.html", "logo.png"]);
+const serveStatic = createStatic({
+  dir: config.paths.root,
+  allow: new Set(["index.html", "mock-feedback.html", "prototype.html", "logo.png"]),
+});
 
 const server = http
   .createServer(async (req, res) => {
@@ -54,23 +41,7 @@ const server = http
       return handleAnalyze(req, res);
     }
 
-    // Static files: only names in PUBLIC_FILES, at the top level of the repo
-    const name = urlPath === "/" ? "index.html" : urlPath.slice(1);
-    if (!PUBLIC_FILES.has(name)) {
-      res.writeHead(404);
-      return res.end("not found");
-    }
-    const file = path.join(ROOT, name);
-    fs.readFile(file, (err, data) => {
-      if (err) {
-        res.writeHead(404);
-        return res.end("not found");
-      }
-      res.writeHead(200, {
-        "Content-Type": TYPES[path.extname(file)] || "application/octet-stream",
-      });
-      res.end(data);
-    });
+    serveStatic(res, urlPath);
   });
 
 // node server.js starts listening; the tests require this file and start it themselves
@@ -583,38 +554,8 @@ function withRisk(item) {
   return item;
 }
 
-// "2026-12-03", "2026-12-09" -> 7 (both days count)
-function daysBetween(from, to) {
-  return (
-    Math.round(
-      (new Date(to + "T00:00:00Z") - new Date(from + "T00:00:00Z")) / 86400000,
-    ) + 1
-  );
-}
-
 function withoutCopied({ child, range, stats, ...rest }) {
   return rest;
-}
-
-function readBody(req, max = 20 * 1024 * 1024) {
-  return new Promise((resolve, reject) => {
-    let size = 0;
-    const chunks = [];
-    req.on("data", (c) => {
-      size += c.length;
-      if (size > max) {
-        reject(new Error("too big"));
-        req.destroy();
-      } else chunks.push(c);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-    req.on("error", reject);
-  });
-}
-
-function sendJson(res, status, obj) {
-  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8" });
-  res.end(JSON.stringify(obj));
 }
 
 module.exports = { server, applyRules };
