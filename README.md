@@ -1,12 +1,12 @@
 # FeedBack · Smart Feed Insights
 
-A weekly report for parents, built from a child's TikTok data export: what they watched, when, and what is risky.
+A weekly or monthly report for parents, built from a child's TikTok, Instagram or YouTube data export: what they watched, when, and what is risky.
 
 ## Run the new app (frontend)
 
 The new FeedBack app lives in `frontend/` (React + Vite). It runs on mock data for now.
 
-1. Install [Node.js](https://nodejs.org) (version 20.19 or newer, or 22.12 or newer). Check with `node -v`.
+1. Install [Node.js](https://nodejs.org) (version 22.12 or newer; `.nvmrc` has the version we test on). Check with `node -v`.
 2. Get the latest code:
    ```
    git checkout main
@@ -40,30 +40,59 @@ Without Supabase keys the app runs as before: no login, everything kept in the b
 1. In Supabase → SQL Editor, run [`supabase/schema.sql`](supabase/schema.sql) once.
 2. Copy `frontend/.env.example` to `frontend/.env.local` and fill in the Project URL and publishable key.
 3. Copy `.env.example` to `.env` (repo root) with the same two values, for the backend.
-4. Run `cd backend && npm install` once, then `node server.js` from the repo root and, in `frontend/`, `npm run dev`. Open http://localhost:5173 and open an account.
+4. Run `npm run setup` once (repo root), then `npm start` and, in another terminal, `npm run dev:frontend`. Open http://localhost:5173 and open an account.
 5. The backend reads a parent's saved reports at `GET /api/reports?kid=<id>&period=week` (with their login token).
 
 Never commit `.env` or `.env.local`, and never use the secret (service_role) key in the app.
 
-## Run the old single-page report
+## Run the backend (AI analysis)
+
+From the repo root:
 
 ```
-node server.js
+npm run setup     # once: installs backend/ and frontend/
+npm start         # the server, on http://localhost:5180
+npm test          # backend and parser tests (no OpenAI key needed, no cost)
 ```
 
-Then open http://localhost:5180
+`node server.js` still works too (the root `server.js` is a one-line shim, to be removed later).
+
+Settings are in `.env` (copy `.env.example`). Without `OPENAI_API_KEY` the server runs in **mock mode**: `POST /api/analyze` waits a second and answers with `docs/report-example.json`, at no cost.
+
+| Address | What it does |
+|---|---|
+| `POST /api/analyze` | Contract 1 (parser output) in, contract 2 (report) out. See [`docs/contracts.md`](docs/contracts.md) |
+| `GET /api/kids`, `GET /api/reports` | The logged-in parent's saved children and reports (Supabase; 503 without it) |
+| `/` | Redirects to the old single-page report at `/legacy/` |
+
+How the backend is laid out (`backend/src/`):
+
+| Folder | What it is |
+|---|---|
+| `server.js`, `app.js` | Starts the server; sends each request to a route, a redirect or a file in `public/` |
+| `routes/` | Every API address and the redirects |
+| `controllers/` | The HTTP part of each route: read the request, answer with a status |
+| `services/` | The work: `analyze.service` (mock or AI), `openai.client`, `rules.service` (fixes the AI's answer), `supabase.service` |
+| `prompts/` | The AI's system prompt, in four parts. `backend/test/prompts.test.js` fails on any change, so prompt changes are deliberate |
+| `config/` | Settings from `.env` |
+| `utils/` | HTTP, static files (only `public/` is served) and dates |
 
 ## Files
 
 | File | What it is |
 |---|---|
 | `frontend/` | The new FeedBack app (React). See "Run the new app" above |
-| `index.html` | The old single-page report (upload a TikTok export or see sample data) |
-| `mock-feedback.html` | Mockup of the new FeedBack design (issue #26) |
-| `logo.png` | FeedBack logo |
-| `server.js` | Tiny local server |
+| `public/legacy/index.html` | The old single-page report (upload a TikTok export or see sample data) |
+| `public/legacy/mock-feedback.html` | Mockup of the new FeedBack design (issue #26) |
+| `public/legacy/prototype.html` | Clickable prototype: guide → upload → report |
+| `public/legacy/logo.png` | FeedBack logo |
+| `public/` | The only folder the server sends over HTTP |
+| `backend/` | The server: `src/` (see "Run the backend" above) and `test/` |
+| `server.js` | Shim: `node server.js` starts `backend/src/server.js` |
+| `parsers/` | Turn an export into contract 1 (CommonJS; the frontend loads them too, so no `"type": "module"` in the root `package.json`) |
+| `docs/` | Contracts and examples (`parsed-example.json`, `report-example.json`) |
 | `sample-data/` | **Fake** TikTok exports for demos and tests: `age5` (boy, 5) and `age9` (girl, 9). Rebuild with `node sample-data/make-sample.js` |
 
 ## Privacy
 
-Real exports from a child's account must **never** be committed. `.gitignore` blocks `*.zip` and `user_data*.json` outside `sample-data/`.
+Real exports from a child's account must **never** be committed. `.gitignore` blocks `*.zip` and `user_data*.json` outside `sample-data/`, and `demo-report/` (AI reports made for demos, which can quote messages).

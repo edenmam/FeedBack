@@ -1,4 +1,4 @@
-// The backend's read access to Supabase: the stored children and analyzed reports of the logged-in parent.
+// The backend's read access to Supabase (the routes are in controllers/kids.controller.js): the stored children and analyzed reports of the logged-in parent.
 // Uses @supabase/server: verifyAuth checks the parent's login token (Authorization: Bearer ...) against the
 // project's signing keys, and createContextClient reads as that parent, so Row Level Security
 // (supabase/schema.sql) lets the backend see only their rows. No secret key is needed.
@@ -50,28 +50,4 @@ async function listReports(db, { kid, period = 'week', limit = 12 }) {
   return data
 }
 
-const send = (res, status, data) => {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' })
-  res.end(JSON.stringify(data))
-}
-
-// Handles GET /api/kids and GET /api/reports?kid=...&period=week&limit=12. Returns false for any other path.
-async function handle(req, res, url) {
-  if (req.method !== 'GET' || !['/api/kids', '/api/reports'].includes(url.pathname)) return false
-  if (!configured()) { send(res, 503, { error: 'Supabase is not set up on the server (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)' }); return true }
-  const auth = await login(req)
-  if (!auth) { send(res, 401, { error: 'login required' }); return true }
-  const db = asParent(auth)
-  try {
-    if (url.pathname === '/api/kids') return send(res, 200, await listKids(db)), true
-    const kid = url.searchParams.get('kid')
-    if (!kid) return send(res, 400, { error: 'kid is required' }), true
-    send(res, 200, await listReports(db, { kid, period: url.searchParams.get('period') || 'week', limit: url.searchParams.get('limit') }))
-  } catch (e) {
-    console.error('Supabase read failed:', e.message)
-    send(res, 502, { error: 'could not read from Supabase' })
-  }
-  return true
-}
-
-module.exports = { handle, login, asParent, listKids, listReports, configured }
+module.exports = { login, asParent, listKids, listReports, configured }
