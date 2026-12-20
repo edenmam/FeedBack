@@ -124,8 +124,15 @@ test("JSON that is not contract 1 gets 400", async () => {
   }
 });
 
-test("GET /api/analyze gets 405", async () => {
+test("an API address with the wrong method gets 405", async () => {
   assert.equal((await get("/api/analyze")).status, 405);
+  assert.equal((await post("/api/kids", "{}")).status, 405);
+  assert.equal((await post("/api/reports", "{}")).status, 405);
+});
+
+test("an unknown API address gets 404", async () => {
+  assert.equal((await get("/api/nothing")).status, 404);
+  assert.equal((await post("/api/nothing", "{}")).status, 404);
 });
 
 // ---------- Supabase routes without settings ----------
