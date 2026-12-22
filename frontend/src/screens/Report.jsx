@@ -10,6 +10,7 @@ import MinutesPerDay from '../components/charts/MinutesPerDay'
 import HoursBar from '../components/charts/HoursBar'
 import WeeksChart from '../components/charts/WeeksChart'
 import CompareCard from '../components/CompareCard'
+import EmptyState from '../components/EmptyState'
 import TopicRow from '../components/TopicRow'
 import { childAge } from '../lib/age'
 import RiskCard from '../components/RiskCard'
@@ -107,6 +108,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const searches = (r.searches || []).map((s) =>
     (!s.level || s.level === 'green') && follow.some((x) => s.text.toLowerCase().includes(x)) ? { ...s, level: 'yellow' } : s)
   const hours = (st.minutes || 0) / 60
+  const noVideos = !st.videos // e.g. a file with only messages, or one downloaded without the viewing history
   const days = st.daily?.length || 7
   const goal = limit ? (limit * days) / 60 : null
   const suspicious = (r.alerts || []).filter((a) => a.type === 'message' && a.level === 'red').length
@@ -117,7 +119,9 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
 
   const stats = [
     { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : P.inThe, share: goal ? hours / goal : hours / (2 * days), color: goal && hours > goal ? '#ef4444' : '#6366f1' },
-    { v: `${split.green + split.yellow}%`, k: 'תוכן תקין', sub: 'טוב + לשים לב', share: (split.green + split.yellow) / 100, color: '#10b981' },
+    topics.length
+      ? { v: `${split.green + split.yellow}%`, k: 'תוכן תקין', sub: 'טוב + לשים לב', share: (split.green + split.yellow) / 100, color: '#10b981' }
+      : { v: '–', k: 'תוכן תקין', sub: 'אין עדיין נושאים', share: 0, color: '#10b981' },
     { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#6366f1' },
     { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
   ]
@@ -219,10 +223,24 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
 
         {/* 2. content: the main part */}
         <Section kicker={`התוכן שנצפה ${P.this}`} title={`במה ${w.name} ${w.watched} ${P.this}`} as="h1"
-          lead={`${(st.videos || 0).toLocaleString('en-US')} סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.`}>
+          lead={noVideos ? 'בקובץ הזה אין צפיות בסרטונים, ולכן אין כאן נושאים לפי רמזור.'
+            : `${st.videos.toLocaleString('en-US')} סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.`}>
+          {noVideos ? (
+            <div className="card">
+              <EmptyState size="lg" title={`לא מצאנו צפיות ${P.this}`} action="להעלות קובץ חדש" onAction={onNew}>
+                אולי הקובץ ירד בלי היסטוריית הצפייה, או שבימים האלה לא היו צפיות.
+                {(st.messages || searches.length) ? ` מה שכן מצאנו${st.messages ? `: ${st.messages} הודעות` : ''}${searches.length ? `${st.messages ? ' ו-' : ': '}${searches.length} חיפושים` : ''}, והם נבדקו בהמשך הדוח.` : ''}
+              </EmptyState>
+            </div>
+          ) : (
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-7">
-              <CardTitle title="חלוקה לפי נושאים" sub="טבעת פנימית: נושא · טבעת חיצונית: רמזור" />
+              <CardTitle title="חלוקה לפי נושאים" sub={topics.length ? 'טבעת פנימית: נושא · טבעת חיצונית: רמזור' : ''} />
+              {!topics.length ? (
+                <EmptyState title="עוד אין נושאים">
+                  {r.platform === 'youtube' ? 'לא הצלחנו לשייך את הסרטונים לנושאים.' : 'הנושאים מחושבים מהחיפושים, ולא היו חיפושים בקובץ הזה.'}
+                </EmptyState>
+              ) : (<>
               <div className="grid items-center gap-5 sm:grid-cols-2">
                 <TopicDonut topics={topics} videos={st.videos} onPick={pickTopic} />
                 <ul className="grid gap-2.5 text-[15px]">
@@ -238,15 +256,18 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                 </ul>
               </div>
               <div className="mt-5"><TrafficBar split={split} /></div>
+              </>)}
             </div>
             <div className="card lg:col-span-5">
               <CardTitle title={w.searched} sub={`בועה גדולה = חיפוש שחזר יותר פעמים · אדום = מסוכן${follow.length ? ' · כתום = מילה למעקב' : ''}`} />
-              <SearchBubbles searches={searches} />
+              {searches.length ? <SearchBubbles searches={searches} />
+                : <EmptyState shape="bubbles" title={`לא היו חיפושים ${P.this}`}>כשיהיו חיפושים בקובץ, נראה כאן מה חיפשו ואם משהו מדאיג.</EmptyState>}
             </div>
             <div className="grid items-start gap-2.5 md:grid-cols-2 lg:col-span-12">
               {columns.map((col, i) => <div key={i} className="flex flex-col gap-2.5">{col.map(row)}</div>)}
             </div>
           </div>
+          )}
         </Section>
 
         {/* 3. risk */}
@@ -272,12 +293,12 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
           <div className="mt-3 grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-5">
               <CardTitle title={`באילו שעות ${w.name} ${w.watched}`} sub={`כמה סרטונים בכל שעה ביום, כל ${P.this} ביחד`} />
-              <HoursBar hours={st.hours} />
+              {noVideos ? <EmptyState shape="bars" title="אין צפייה להציג" /> : <HoursBar hours={st.hours} />}
             </div>
             <div className="card lg:col-span-7">
               <CardTitle title="דקות צפייה לפי יום"
                 sub={limit ? `סגול: בתוך ההגבלה · אדום: מעל ההגבלה · קו מקווקו: ההגבלה` : `דקות צפייה בכל יום ${P.inThe}`} />
-              <MinutesPerDay minutesPerDay={st.minutesPerDay} daily={st.daily} limit={limit} />
+              {noVideos ? <EmptyState shape="bars" title="אין דקות צפייה להציג" /> : <MinutesPerDay minutesPerDay={st.minutesPerDay} daily={st.daily} limit={limit} />}
             </div>
             {(kid.history?.length || 0) > 1 && (
               <div className="card lg:col-span-12">
