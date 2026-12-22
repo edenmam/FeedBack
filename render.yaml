@@ -1,0 +1,33 @@
+# Render setup: one free web service that runs the server (backend/) and the built app (frontend/) at one address.
+# In Render: New > Blueprint > this repo. Render asks for the values marked "sync: false"; never write them here.
+# The Node version comes from .nvmrc. Render sets PORT and NODE_ENV=production by itself.
+services:
+  - type: web
+    name: feedback
+    runtime: node
+    plan: free
+    region: frankfurt
+    # Until PR 81 is merged: main has no login on the AI address and does not serve the built app. PR 81 removes this line.
+    branch: feature/render-deploy
+    # The app needs the two Supabase values while it is built, so the same ones are passed under Vite's names.
+    # A missing one stops the build: without them the app would go online with no login.
+    buildCommand: >-
+      npm ci --prefix backend &&
+      npm ci --prefix frontend --include=dev &&
+      VITE_SUPABASE_URL="${SUPABASE_URL:?missing}"
+      VITE_SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:?missing}"
+      npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      # AI requests per day; one upload makes at most 16
+      - key: AI_DAILY_LIMIT_PER_PARENT
+        value: "60"
+      - key: AI_DAILY_LIMIT_TOTAL
+        value: "300"
