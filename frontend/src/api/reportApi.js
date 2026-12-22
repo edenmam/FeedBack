@@ -7,7 +7,7 @@ import mockReport from '../mocks/report.json'
 import mockMonth from '../mocks/report-month.json' // monthly fixture, made by sample-data/make-month-sample.js
 import sampleWeek from '../../../docs/parsed-example.json' // the sample week, parsed (שירה, 9)
 import exampleAnswer from '../../../docs/report-example.json' // what the server answers in mock mode
-import { buildRequest, mergeAlerts, readAnswer } from '../lib/aiAlerts'
+import { buildRequests, mergeAlerts, readAnswer } from '../lib/aiAlerts'
 import { readExport } from '../lib/readExport'
 import { analyzeWeek, comparePeriods, periodBefore, safetyOf } from '../lib/parsers'
 import compareSample from '../mocks/compare.json' // the sample's period before, by the same code (sample-data/make-month-sample.js)
@@ -29,26 +29,44 @@ function dailyMinutes(parsed) {
   return out
 }
 
+// One request to the AI server -> its answer. The week and the month ask at about the same time and share many chats, so
+// an identical request within a minute gets the same answer. A failed one is forgotten, so a new upload tries again.
+const asked = new Map()
+function askServer(body) {
+  const key = JSON.stringify(body)
+  if (!asked.has(key)) {
+    asked.set(key, post(key).catch((e) => { asked.delete(key); throw e }))
+    setTimeout(() => asked.delete(key), 60000)
+  }
+  return asked.get(key)
+}
+
+async function post(body) {
+  const res = await fetch('/api/analyze', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body,
+    signal: AbortSignal.timeout(65000), // a little more than the server gives the AI (60 s)
+  })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const answer = await res.json()
+  // Without a key the server answers with the example report, and does not say so: that is not about this child
+  if (answer.summary === exampleAnswer.summary) throw new Error('the server is in mock mode')
+  return answer
+}
+
 // The AI's alerts for the messages of one parsed export -> { ai, alerts }. ai (kept in the report, for its note):
-// null = nothing was sent, 'sent' = sent but no AI answer (server off, no key, no credits, an error), 'read' = the AI answered.
+// null = nothing was sent, 'sent' = sent but no AI answer (server off, no key, no credits, an error), 'part' = the AI
+// answered about some of the chats, 'read' = about all of them.
 async function askAI(parsed) {
-  const request = buildRequest(parsed, analyzeWeek(parsed).forAI)
-  if (!request) return { ai: null, alerts: [] }
-  try {
-    const res = await fetch('/api/analyze', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request.body),
-      signal: AbortSignal.timeout(65000), // a little more than the server gives the AI (60 s)
-    })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const answer = await res.json()
-    // Without a key the server answers with the example report, and does not say so: that is not about this child
-    if (answer.summary === exampleAnswer.summary) throw new Error('the server is in mock mode')
-    return { ai: 'read', alerts: readAnswer(answer, request) }
-  } catch (e) {
-    console.warn('AI analysis skipped:', e.message)
-    return { ai: 'sent', alerts: [] }
+  const requests = buildRequests(parsed, analyzeWeek(parsed).forAI)
+  const results = await Promise.allSettled(requests.map(async (r) => readAnswer(await askServer(r.body), r)))
+  const done = results.filter((r) => r.status === 'fulfilled')
+  const failed = results.find((r) => r.status === 'rejected')
+  if (failed) console.warn(`AI analysis: ${results.length - done.length} of ${results.length} requests skipped:`, failed.reason.message)
+  return {
+    ai: !results.length ? null : !done.length ? 'sent' : failed ? 'part' : 'read',
+    alerts: done.flatMap((r) => r.value),
   }
 }
 
