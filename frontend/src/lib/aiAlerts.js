@@ -4,13 +4,26 @@
 // Names that people typed inside a message are part of its text, so they are sent as they are.
 // Taken: only the alerts about messages. The score, topics, areas and searches always come from parsers/analyze.js.
 
+const MAX_REQUESTS = 8 // for one report: every request also pays for the server's long prompt (about 6,000 tokens)
 const LABEL = /(?:איש קשר|שיחה|קבוצה) \d+/g
 const same = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
 
-// A parsed export (contract 1) and its forAI -> { body, names, messages }, or null when there is no message to send.
-// body goes to the server; names (label -> real name) and messages stay in the browser for readAnswer.
-export function buildRequest(parsed, forAI) {
-  if (!forAI?.chats.length) return null
+// A parsed export (contract 1) and its forAI -> the requests to send; [] when there is no message to send.
+// In one request with several chats, the AI reports the most obvious stranger and misses a second one. So the chats where
+// the rules already found something go together, and every other chat goes alone, or shares when there are too many.
+export function buildRequests(parsed, forAI) {
+  const chats = forAI?.chats ?? []
+  const found = new Set(forAI?.found.map((a) => a.from))
+  const known = chats.filter((c) => c.messages.some((m) => found.has(m.from)))
+  const others = chats.filter((c) => !known.includes(c))
+  const groups = Array.from({ length: Math.min(others.length, MAX_REQUESTS - (known.length ? 1 : 0)) }, () => [])
+  others.forEach((c, i) => groups[i % groups.length].push(c))
+  if (known.length) groups.unshift(known)
+  return groups.map((group) => buildRequest(parsed, forAI.child, group))
+}
+
+// Some chats -> { body, names, messages }. body goes to the server; names (label -> real name) and messages stay in the browser for readAnswer.
+function buildRequest(parsed, child, chats) {
   const names = new Map()
   const labels = new Map()
   const label = (kind, name) => {
@@ -22,21 +35,21 @@ export function buildRequest(parsed, forAI) {
     }
     return labels.get(key)
   }
-  const messages = forAI.chats.flatMap(({ chat, messages: list }) => {
+  const messages = chats.flatMap(({ chat, messages: list }) => {
     const group = new Set(list.filter((m) => m.from !== 'child').map((m) => m.from)).size > 1
     const chatLabel = label(group ? 'קבוצה' : 'שיחה', chat)
     return list.map((m) => ({ chat: chatLabel, from: m.from === 'child' ? null : label('איש קשר', m.from), text: m.text }))
   })
-  const { videos, minutes, nightPercent } = parsed.stats
   return {
     names,
     messages,
     body: {
       platform: parsed.platform,
-      child: { age: forAI.child.age, gender: forAI.child.gender },
-      range: parsed.range,
-      stats: { videos, minutes, nightPercent },
-      searches: [], // the server needs the field; the app rates searches itself, so none are sent
+      child: { age: child.age, gender: child.gender },
+      // The server needs these two fields, but only the messages matter here. With no dates or numbers, a chat that is
+      // the same in the week and in the month is the same request, and is sent once (askServer in api/reportApi.js).
+      stats: { videos: 0, minutes: 0, nightPercent: 0 },
+      searches: [],
       messages: messages.map((m) => ({ ...m, fromChild: m.from === null })),
     },
   }
