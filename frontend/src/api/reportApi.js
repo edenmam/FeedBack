@@ -1,10 +1,13 @@
 // Data layer. The report shape is the team contract in docs/contracts.md (contract 2).
 // A real export is read in the browser with the team's parsers (contract 1), and parsers/analyze.js builds the rest
 // (score, topics, alerts, risk areas, search levels) with word lists and rules, without AI.
-// When the AI server is ready (#7), it gets only analysis.forAI: the few flagged items, or nothing at all.
+// For an uploaded file, the AI server (POST /api/analyze) also reads the messages in analysis.forAI, without names, and its
+// message alerts join the rules' (lib/aiAlerts.js, #7). Without a working AI the report is the local analysis.
 import mockReport from '../mocks/report.json'
 import mockMonth from '../mocks/report-month.json' // monthly fixture, made by sample-data/make-month-sample.js
 import sampleWeek from '../../../docs/parsed-example.json' // the sample week, parsed (שירה, 9)
+import exampleAnswer from '../../../docs/report-example.json' // what the server answers in mock mode
+import { buildRequest, mergeAlerts, readAnswer } from '../lib/aiAlerts'
 import { readExport } from '../lib/readExport'
 import { analyzeWeek, comparePeriods, periodBefore, safetyOf } from '../lib/parsers'
 import compareSample from '../mocks/compare.json' // the sample's period before, by the same code (sample-data/make-month-sample.js)
@@ -26,9 +29,32 @@ function dailyMinutes(parsed) {
   return out
 }
 
-// A parsed export (contract 1) -> the report (contract 2), by the local analysis
-function fromParsed(parsed, child, period) {
-  const { forAI, ...analysis } = analyzeWeek(parsed) // eslint-disable-line no-unused-vars -- forAI is for the AI server (#7)
+// The AI's alerts for the messages of one parsed export -> { ai, alerts }. ai (kept in the report, for its note):
+// null = nothing was sent, 'sent' = sent but no AI answer (server off, no key, no credits, an error), 'read' = the AI answered.
+async function askAI(parsed) {
+  const request = buildRequest(parsed, analyzeWeek(parsed).forAI)
+  if (!request) return { ai: null, alerts: [] }
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request.body),
+      signal: AbortSignal.timeout(65000), // a little more than the server gives the AI (60 s)
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const answer = await res.json()
+    // Without a key the server answers with the example report, and does not say so: that is not about this child
+    if (answer.summary === exampleAnswer.summary) throw new Error('the server is in mock mode')
+    return { ai: 'read', alerts: readAnswer(answer, request) }
+  } catch (e) {
+    console.warn('AI analysis skipped:', e.message)
+    return { ai: 'sent', alerts: [] }
+  }
+}
+
+// A parsed export (contract 1) -> the report (contract 2), by the local analysis and the AI's message alerts, if any
+function fromParsed(parsed, child, period, aiAlerts = []) {
+  const { forAI, ...analysis } = analyzeWeek(parsed, (rules) => mergeAlerts(rules, aiAlerts)) // eslint-disable-line no-unused-vars -- forAI is for askAI
   return {
     ...analysis, // summary, safetyScore, topics, searches, alerts, areas, patterns
     period,
@@ -80,6 +106,7 @@ export async function analyzeExport({ file, child, platform, period = 'week', fa
   // keep the loading steps readable the first time; switching week/month later is quick
   const days = PERIOD_DAYS[period]
   const [parsed, wide] = await Promise.all([readExport(file, child, days), readExport(file, child, days * 2), wait(fast ? 250 : 2400)])
-  const report = fromParsed(parsed, child, period)
-  return { ...report, compare: compareOf(wide, report, days), fromFile: true } // the report says it was built from the parent's file
+  const { ai, alerts } = await askAI(parsed)
+  const report = fromParsed(parsed, child, period, alerts)
+  return { ...report, ai, compare: compareOf(wide, report, days), fromFile: true } // the report says it was built from the parent's file
 }

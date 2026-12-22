@@ -188,7 +188,9 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
           <Page wide>
             <div role="note" className="mt-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-4 py-3 text-[15px] text-[#7c4a03]">
               <span aria-hidden="true">ℹ️</span>
-              <span>כל הדוח נבנה מהקובץ שהעליתם, כאן בטלפון. הנושאים בטיקטוק ובאינסטגרם מחושבים מהחיפושים, כי אין בקובץ כותרות של סרטונים.</span>
+              <span>{r.ai === 'read' ? 'הדוח נבנה מהקובץ שהעליתם, וההודעות נבדקו גם בעזרת AI, בלי שמות השולחים.'
+                : r.ai === 'sent' ? 'הדוח נבנה מהקובץ שהעליתם. בדיקת ההודעות בעזרת AI לא הייתה זמינה הפעם.'
+                  : 'כל הדוח נבנה מהקובץ שהעליתם, כאן בטלפון.'} הנושאים בטיקטוק ובאינסטגרם מחושבים מהחיפושים, כי אין בקובץ כותרות של סרטונים.</span>
             </div>
           </Page>
         )}

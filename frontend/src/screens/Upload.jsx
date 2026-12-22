@@ -103,7 +103,7 @@ export default function Upload({ form, onForm, onFile, onSample, onBack, onRepor
 
           {/* issue #11: privacy note, right before the main button */}
           <p className="mt-5 flex items-start gap-2.5 rounded-[14px] border border-[#bbf7d0] bg-[#f0fdf4] px-4 py-3 text-[15px] text-[#14532d]">
-            <span aria-hidden="true">🔒</span>הקובץ משמש להכנת הדו״ח בלבד, הוא לא נשמר במערכת ולא מועבר לאף גורם חיצוני.
+            <span aria-hidden="true">🔒</span>הקובץ משמש להכנת הדו״ח בלבד, והוא לא נשמר במערכת. ההודעות שבו נשלחות לבדיקת AI (OpenAI), בלי שמות השולחים.
           </p>
 
           {/* the one main action on the screen */}

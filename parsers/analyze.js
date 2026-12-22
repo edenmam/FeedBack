@@ -316,7 +316,9 @@ function messagesForAI(msgs, family) {
 
 // ---------- The whole week ----------
 
-function analyzeWeek(parsed) {
+// `review` (optional) gets the rules' message alerts and returns the ones to use: the app adds the AI's alerts there,
+// so the score, the areas and the summary count them by the same formulas. Without it, only the rules.
+function analyzeWeek(parsed, review = alerts => alerts) {
   const g = forms(parsed.child);
   const limit = parsed.settings?.screenTimeLimitMin || defaultLimit(parsed.child?.age);
 
@@ -325,12 +327,14 @@ function analyzeWeek(parsed) {
   (parsed.messages || []).forEach(m => chats.set(m.chat, [...(chats.get(m.chat) || []), m]));
   const family = (parsed.settings?.family || []).map(f => f.toLowerCase());
   const forAIChats = [];
-  const messageAlerts = [];
+  const ruleAlerts = [];
   for (const [chat, msgs] of chats) {
-    messageAlerts.push(...chatAlerts(chat, msgs, g).alerts);
+    ruleAlerts.push(...chatAlerts(chat, msgs, g).alerts);
     const messages = messagesForAI(msgs, family);
     if (messages.length) forAIChats.push({ chat, messages });
   }
+
+  const messageAlerts = review(ruleAlerts);
 
   const rated = rateSearches(parsed.searches);
   const usage = usageAlerts(parsed, g, limit);
@@ -382,7 +386,7 @@ function analyzeWeek(parsed) {
         chats: forAIChats,
         searches: unknownSearches,
         comments: aiComments, // the child's own comments, all but the harmless ones
-        found: messageAlerts.map(a => ({ level: a.level, title: a.title, from: a.from })),
+        found: ruleAlerts.map(a => ({ level: a.level, title: a.title, from: a.from })),
       }
       : null,
   };

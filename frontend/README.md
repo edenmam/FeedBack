@@ -1,7 +1,7 @@
 # FeedBack frontend
 
 The parent-facing app: **Guide → Upload → Loading → Report**, in Hebrew, right to left.
-Upload a real TikTok or YouTube export and the app reads it **in the browser** with the team's parsers (`../parsers`). Views, hours, minutes per day, searches and the screen-time limit come from the file. The safety score, topics, alerts and risk areas still come from the sample until the AI server is ready (#7), and the report says so.
+Upload a real TikTok or YouTube export and the app reads it **in the browser** with the team's parsers (`../parsers`). Views, hours, minutes per day, searches and the screen-time limit come from the file. The safety score, topics, alerts and risk areas come from the rules in `../parsers/analyze.js`. For an uploaded file, the AI server (`npm start` in the repo root) also reads the messages, without the senders' names, and can add message alerts or make one more urgent. If it is off or in mock mode, the report is the rules' report. The bundled sample is never sent.
 
 ## Run it
 
@@ -26,7 +26,8 @@ Then open http://localhost:5173. To jump straight to a screen, use `#upload` or 
 
 ```
 src/
-  api/reportApi.js      fetchReport() and analyzeExport(): file → parser output + sample AI parts; later it calls the AI server
+  api/reportApi.js      analyzeExport(): file → parser output → local analysis + the AI server's message alerts
+  lib/aiAlerts.js       what is sent to the AI server (no names) and which alerts are taken from its answer
   lib/readExport.js     opens the ZIP/JSON, picks the TikTok or YouTube parser, and gives clear errors for a wrong or empty file
   api/useReport.js      React Query hooks: useReport() for the report screen, useAnalyze() for the upload
   mocks/report.json     the mock report (copy of docs/report-example.json, see below)
@@ -51,4 +52,4 @@ The design needed a few things that are **not in the contract yet**. They were a
 | `stats.messages` | "מתוך 18 הודעות" under the suspicious-messages ring | Total number of messages in the week |
 
 Values that come straight from the raw exports vs. from the AI are listed in the thread; the safety score,
-topic percentages and the "sleep" risk are AI estimates, not measured data.
+topic percentages and the "sleep" risk are estimates by the rules, not measured data.
