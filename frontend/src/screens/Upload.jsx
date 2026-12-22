@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { detectExport } from '../lib/readExport'
 import { APPS } from '../lib/report'
+import { ageOptions } from '../lib/age'
 import AppIcon from '../components/AppIcon'
 import { Button, Header, Kicker, Lead, Page, StepCard, Stepper, SubStep, Title } from '../components/ui'
 
@@ -60,7 +61,7 @@ export default function Upload({ form, onForm, onFile, onSample, onBack, onRepor
               </Field>
               <Field id="age" label="גיל">
                 <select id="age" className={field} value={form.age} onChange={set('age')}>
-                  {[5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map((a) => <option key={a} value={a}>{a}</option>)}
+                  {ageOptions(form.age).map((a) => <option key={a} value={a}>{a}</option>)}
                 </select>
               </Field>
             </div>
