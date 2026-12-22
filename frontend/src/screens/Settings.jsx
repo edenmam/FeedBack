@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Button, Header, Kicker, Lead, Page, Title } from '../components/ui'
 import { words } from '../lib/report'
-import { ageFrom, childAge, isoDay } from '../lib/age'
+import { ageFrom, birthdayRange, childAge } from '../lib/age'
 
 // Settings for one child, kept on the device with the child (#55):
 // name, birthday (the age is worked out from it) and gender, a daily screen-time limit, and words to follow in the searches.
@@ -16,7 +16,7 @@ export default function Settings({ kid, otherNames = [], onSave, onBack }) {
   const [list, setList] = useState(kid.prefs?.words || [])
   const [word, setWord] = useState('')
   const name = words(kid.child).name
-  const today = new Date()
+  const { min, max } = birthdayRange()
   const age = ageFrom(birthday) ?? (birthday ? null : childAge(kid.child))
 
   const add = (e) => {
@@ -57,7 +57,7 @@ export default function Settings({ kid, otherNames = [], onSave, onBack }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid content-start gap-1.5 font-bold">תאריך לידה
                 <input className={`${field} h-12`} type="date" value={birthday} onChange={(e) => setBirthday(e.target.value)}
-                  min={isoDay(new Date(today.getFullYear() - 18, today.getMonth(), today.getDate()))} max={isoDay(today)} />
+                  min={min} max={max} />
                 <span className="text-[14px] font-normal text-sub">
                   {age != null ? `גיל ${age}. ` : ''}{birthday ? 'הגיל מתעדכן לבד בכל יום הולדת.' : 'הגיל מחושב מתאריך הלידה.'}
                 </span>
