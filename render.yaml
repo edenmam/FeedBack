@@ -7,8 +7,7 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    # Until PR 81 is merged: main has no login on the AI address and does not serve the built app. PR 81 removes this line.
-    branch: feature/render-deploy
+    branch: main
     # The app needs the two Supabase values while it is built, so the same ones are passed under Vite's names.
     # A missing one stops the build: without them the app would go online with no login.
     buildCommand: >-

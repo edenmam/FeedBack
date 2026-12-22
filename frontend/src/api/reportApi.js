@@ -9,6 +9,7 @@ import sampleWeek from '../../../docs/parsed-example.json' // the sample week, p
 import exampleAnswer from '../../../docs/report-example.json' // what the server answers in mock mode
 import { buildRequests, mergeAlerts, readAnswer } from '../lib/aiAlerts'
 import { readExport } from '../lib/readExport'
+import { supabase } from '../lib/supabase'
 import { analyzeWeek, comparePeriods, periodBefore, safetyOf } from '../lib/parsers'
 import compareSample from '../mocks/compare.json' // the sample's period before, by the same code (sample-data/make-month-sample.js)
 
@@ -42,9 +43,11 @@ function askServer(body) {
 }
 
 async function post(body) {
+  // the server answers only a logged-in parent (when there is a login at all)
+  const token = (await supabase?.auth.getSession())?.data.session?.access_token
   const res = await fetch('/api/analyze', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) },
     body,
     signal: AbortSignal.timeout(65000), // a little more than the server gives the AI (60 s)
   })

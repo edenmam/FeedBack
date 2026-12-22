@@ -26,7 +26,7 @@ test.before(async () => {
   base = `http://localhost:${port}`;
   child = spawn(process.execPath, ["server.js"], {
     cwd: ROOT,
-    env: { ...process.env, PORT: String(port), OPENAI_API_KEY: "", SUPABASE_URL: "", SUPABASE_PUBLISHABLE_KEY: "" },
+    env: { ...process.env, PORT: String(port), OPENAI_API_KEY: "", SUPABASE_URL: "", SUPABASE_PUBLISHABLE_KEY: "", NODE_ENV: "", APP_DIR: path.join(ROOT, "no-build") },
   });
   let log = "";
   await new Promise((resolve, reject) => {

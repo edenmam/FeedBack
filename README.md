@@ -63,7 +63,9 @@ Settings are in `.env` (copy `.env.example`). Without `OPENAI_API_KEY` the serve
 |---|---|
 | `POST /api/analyze` | Contract 1 (parser output) in, contract 2 (report) out. See [`docs/contracts.md`](docs/contracts.md) |
 | `GET /api/kids`, `GET /api/reports` | The logged-in parent's saved children and reports (Supabase; 503 without it) |
-| `/` | Redirects to the old single-page report at `/legacy/` |
+| `/` | The built app (`npm run build`). Without a build, redirects to the old single-page report at `/legacy/` |
+
+`POST /api/analyze` needs a logged-in parent when Supabase is set up, and always in production. It also has a daily limit per parent and for everyone together (`AI_DAILY_LIMIT_*` in `.env.example`).
 
 How the backend is laid out (`backend/src/`):
 
@@ -72,10 +74,22 @@ How the backend is laid out (`backend/src/`):
 | `server.js`, `app.js` | Starts the server; sends each request to a route, a redirect or a file in `public/` |
 | `routes/` | Every API address and the redirects |
 | `controllers/` | The HTTP part of each route: read the request, answer with a status |
-| `services/` | The work: `analyze.service` (mock or AI), `openai.client`, `rules.service` (fixes the AI's answer), `supabase.service` |
+| `services/` | The work: `analyze.service` (mock or AI), `openai.client`, `rules.service` (fixes the AI's answer), `supabase.service`, `usage.service` (daily limit) |
 | `prompts/` | The AI's system prompt, in four parts. `backend/test/prompts.test.js` fails on any change, so prompt changes are deliberate |
 | `config/` | Settings from `.env` |
-| `utils/` | HTTP, static files (only `public/` is served) and dates |
+| `utils/` | HTTP, static files and dates |
+
+## Put it online (Render)
+
+`render.yaml` sets up one free Render service with the server and the built app at the same address.
+
+1. The owner of the GitHub repo gives Render access to it: https://github.com/apps/render/installations/new
+2. In Render: New > Blueprint > this repo. Enter `OPENAI_API_KEY`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` when asked.
+3. In Supabase > Authentication > URL Configuration, set the Site URL to the Render address and add it to the Redirect URLs. Keep `http://localhost:5173` there for development.
+
+On the free plan the service sleeps after 15 minutes without visitors, and the next visit takes about a minute to load.
+
+To try the same thing on your computer: `npm run build`, then `NODE_ENV=production npm start`, and open http://localhost:5180
 
 ## Files
 
@@ -86,7 +100,8 @@ How the backend is laid out (`backend/src/`):
 | `public/legacy/mock-feedback.html` | Mockup of the new FeedBack design (issue #26) |
 | `public/legacy/prototype.html` | Clickable prototype: guide → upload → report |
 | `public/legacy/logo.png` | FeedBack logo |
-| `public/` | The only folder the server sends over HTTP |
+| `public/` | The old pages. The server sends only this folder and the built app (`frontend/dist/`) over HTTP |
+| `render.yaml` | The setup for Render, see "Put it online" |
 | `backend/` | The server: `src/` (see "Run the backend" above) and `test/` |
 | `server.js` | Shim: `node server.js` starts `backend/src/server.js` |
 | `parsers/` | Turn an export into contract 1 (CommonJS; the frontend loads them too, so no `"type": "module"` in the root `package.json`) |
