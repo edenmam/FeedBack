@@ -8,7 +8,7 @@ export function Page({ children, wide = false }) {
   return <div className={`mx-auto w-full ${wide ? 'max-w-[1180px]' : 'max-w-[1080px]'} px-4 sm:px-[4vw] xl:px-8`}>{children}</div>
 }
 
-// The logo, as a link to the report (or the start screen) wherever the app says where it leads
+// The logo, as a link wherever the app says where it leads
 function Logo() {
   const home = useContext(HomeContext)
   const img = <img src="/logo.png" alt="FeedBack" className="h-9 w-auto sm:h-11" />

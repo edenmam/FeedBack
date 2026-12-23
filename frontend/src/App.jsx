@@ -3,7 +3,7 @@ import { analyzeExport, sampleReport } from './api/reportApi'
 import { ExportError } from './lib/readExport'
 import { addWeek, loadKids, sampleHistory, saveKids } from './lib/savedKids'
 import { addPast, pastReports } from './lib/pastReports'
-import { HomeContext, homeOf } from './lib/home'
+import { HomeContext } from './lib/home'
 import Guide from './screens/Guide'
 import Upload from './screens/Upload'
 import Loading from './screens/Loading'
@@ -105,9 +105,8 @@ export default function App({ initial, persist = saveKids }) {
     go('report')
   }
 
-  // the logo leaves a screen like its own back button does; analysing a file has no way back, so there it is not a link
-  const { screen: homeScreen, label } = homeOf(!!active)
-  const home = screen === 'loading' && !error ? null : { href: `#${homeScreen}`, label, go: () => go(homeScreen) }
+  // the logo leads to the guide, and leaves a screen like its own back button does; analysing a file has no way back, so there it is not a link
+  const home = screen === 'loading' && !error ? null : { href: '#guide', label: 'FeedBack, למדריך', go: () => go('guide') }
 
   const view = () => {
     if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
