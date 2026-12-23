@@ -112,14 +112,12 @@ export default function App({ initial, persist = saveKids }) {
   }
   const home = screen === 'loading' && !error ? null : { href: '#guide', label: 'FeedBack, למדריך', go: toGuide }
 
-  const toReport = kids.length ? () => go('report') : null // "back to the report" on the guide and the upload screen
-
   const view = () => {
     if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
     if (screen === 'settings' && active)
       return <Settings key={active.id} kid={active} otherNames={kids.filter((k) => k.id !== active.id).map((k) => k.child.name)} onSave={saveSettings} onBack={() => go('report')} />
     if (screen === 'upload')
-      return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={toReport} needsFile={needsFile(kids)} />
+      return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} needsFile={needsFile(kids)} />
     if (screen === 'loading')
       return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
     if (screen === 'report' && active)
@@ -127,7 +125,7 @@ export default function App({ initial, persist = saveKids }) {
         <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onEdit={edit} onRemove={remove}
           onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} />
       )
-    return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} onReport={toReport} />
+    return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
   }
   return <HomeContext.Provider value={home}>{view()}</HomeContext.Provider>
 }
