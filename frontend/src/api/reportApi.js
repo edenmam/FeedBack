@@ -8,9 +8,11 @@ import mockMonth from '../mocks/report-month.json' // monthly fixture, made by s
 import sampleWeek from '../../../docs/parsed-example.json' // the sample week, parsed (שירה, 9)
 import exampleAnswer from '../../../docs/report-example.json' // what the server answers in mock mode
 import { buildRequests, mergeAlerts, readAnswer } from '../lib/aiAlerts'
-import { readExport } from '../lib/readExport'
+import { ExportError, readExport } from '../lib/readExport'
+import { APPS } from '../lib/report'
+import { emptyApps } from '../lib/uploadFiles'
 import { supabase } from '../lib/supabase'
-import { analyzeWeek, comparePeriods, compareReports, periodBefore, safetyOf } from '../lib/parsers'
+import { analyzeWeek, combineReports, comparePeriods, compareReports, periodBefore, safetyOf } from '../lib/parsers'
 import compareSample from '../mocks/compare.json' // the sample's period before, by the same code (sample-data/make-month-sample.js)
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -19,13 +21,17 @@ export const PERIOD_DAYS = { week: 7, month: 30 }
 
 // Minutes on each date of the report, oldest first: [{ date: '2026-12-03', minutes }]. Days with nothing count as 0.
 function dailyMinutes(parsed) {
-  const perVideo = parsed.stats.videos ? parsed.stats.minutes / parsed.stats.videos : 0
-  const count = {}
-  parsed.watched.forEach((w) => { const d = w.time.slice(0, 10); count[d] = (count[d] || 0) + 1 })
+  // each app has its own estimate per video, also when several apps are in one report
+  const rate = (s) => (s?.videos ? s.minutes / s.videos : 0)
+  const minutes = {}
+  parsed.watched.forEach((w) => {
+    const d = w.time.slice(0, 10)
+    minutes[d] = (minutes[d] || 0) + rate(parsed.stats.byPlatform ? parsed.stats.byPlatform[w.platform] : parsed.stats)
+  })
   const out = []
   for (let d = new Date(parsed.range.from + 'T00:00:00Z'); d.toISOString().slice(0, 10) <= parsed.range.to; d.setUTCDate(d.getUTCDate() + 1)) {
     const key = d.toISOString().slice(0, 10)
-    out.push({ date: key, minutes: Math.round((count[key] || 0) * perVideo) })
+    out.push({ date: key, minutes: Math.round(minutes[key] || 0) })
   }
   return out
 }
@@ -80,6 +86,7 @@ function fromParsed(parsed, child, period, aiAlerts = []) {
     ...analysis, // summary, safetyScore, topics, searches, alerts, areas, patterns
     period,
     platform: parsed.platform,
+    ...(parsed.platforms && { platforms: parsed.platforms }), // several apps in one report
     child: { ...mockReport.child, ...child },
     range: parsed.range,
     settings: parsed.settings,
@@ -116,18 +123,28 @@ function withSampleCompare(report) {
   return { ...report, compare: s ? { cur: s.cur, prev: s.prev, safety: { cur: safetyOf(report), prev: s.safetyPrev } } : null }
 }
 
-// Build one report. `file` null = the sample report (week: mocks/report.json, month: mocks/report-month.json).
+// Build one report. No `files` = the sample report (week: mocks/report.json, month: mocks/report-month.json).
 // `child` comes from the upload form: { name, gender: 'f' | 'm', age }; `period` is 'week' or 'month'.
 // `saved`: summaries of the child's earlier reports of this period (lib/pastReports.js), to compare the new one with.
-export async function analyzeExport({ file, child, platform, period = 'week', fast = false, saved = [] }) {
-  if (!file) {
+// `files`: one export per app; several are joined into one report.
+export async function analyzeExport({ files = [], child, platform, period = 'week', fast = false, saved = [] }) {
+  if (!files.length) {
     await wait(fast ? 200 : 3600)
     return sampleReport({ child, platform, period })
   }
 
   // keep the loading steps readable the first time; switching week/month later is quick
   const days = PERIOD_DAYS[period]
-  const [parsed, wide] = await Promise.all([readExport(file, child, days), readExport(file, child, days * 2), wait(fast ? 250 : 2400)])
+  const read = async (n) => {
+    if (files.length === 1) return readExport(files[0], child, n)
+    const all = await Promise.all(files.map((f) => readExport(f, child, n).catch((e) => {
+      throw e instanceof ExportError ? new ExportError(`${f.name}: ${e.message}`) : e // which of the files it was
+    })))
+    return combineReports(all, n)
+  }
+  const [parsed, wide] = await Promise.all([read(days), read(days * 2), wait(fast ? 250 : 2400)])
+  const old = emptyApps(parsed)
+  if (old.length) throw new ExportError(`בקובץ מ${old.map((a) => APPS[a]).join(' ומ')} אין פעילות מהתקופה של שאר הקבצים. מורידים קובץ חדש, או מכינים את הדוח בלעדיו.`)
   const { ai, alerts } = await askAI(parsed)
   const report = fromParsed(parsed, child, period, alerts)
   return { ...report, ai, compare: compareReports(report, saved, days, compareOf(wide, report, days)), fromFile: true } // the report says it was built from the parent's file

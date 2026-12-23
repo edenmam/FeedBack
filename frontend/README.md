@@ -29,6 +29,8 @@ src/
   api/reportApi.js      analyzeExport(): file → parser output → local analysis + the AI server's message alerts
   lib/aiAlerts.js       what is sent to the AI server (no names) and which alerts are taken from its answer
   lib/readExport.js     opens the ZIP/JSON, picks the TikTok or YouTube parser, and gives clear errors for a wrong or empty file
+  lib/uploadFiles.js    the files of one upload: up to 3, one per app, joined into one report
+  lib/agentPrompt.js    the Hebrew instructions for the AI agent that gets the files, and the agent the guide links to
   api/useReport.js      React Query hooks: useReport() for the report screen, useAnalyze() for the upload
   mocks/report.json     the mock report (copy of docs/report-example.json, see below)
   mocks/report-month.json  monthly fixture for the sample (made by sample-data/make-month-sample.js)

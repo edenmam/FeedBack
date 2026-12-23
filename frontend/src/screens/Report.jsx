@@ -17,7 +17,7 @@ import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
 import ReminderDialog from '../components/ReminderDialog'
 import { AccountContext } from '../lib/account'
-import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
+import { appNames, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
 import { trendsOf } from '../lib/parsers'
 import { weeklyTip } from '../lib/weeklyTip'
 
@@ -170,7 +170,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         <div className="flex items-center gap-4">
           <span className="hidden text-end md:block print:block">
             <b className="block text-ink">דוח {P.label}{r.child?.age ? ` · ${w.kid} ${r.child.age}` : ''}</b>
-            {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {APPS[r.platform] || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
+            {r.range ? `${fmtDate(r.range.from)} – ${fmtDate(r.range.to)}` : ''} · {appNames(r) || 'טיקטוק'}{isSample ? ' · נתונים לדוגמה' : ''}
           </span>
           <div className="no-print">{menu}</div>
         </div>
@@ -249,7 +249,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
               <CardTitle title="חלוקה לפי נושאים" sub={topics.length ? 'טבעת פנימית: נושא · טבעת חיצונית: רמזור' : ''} />
               {!topics.length ? (
                 <EmptyState title="עוד אין נושאים">
-                  {r.platform === 'youtube' ? 'לא הצלחנו לשייך את הסרטונים לנושאים.' : 'הנושאים מחושבים מהחיפושים, ולא היו חיפושים בקובץ הזה.'}
+                  {(r.platforms ?? [r.platform]).includes('youtube') ? 'לא הצלחנו לשייך את הסרטונים לנושאים.' : 'הנושאים מחושבים מהחיפושים, ולא היו חיפושים בקובץ הזה.'}
                 </EmptyState>
               ) : (<>
               <div className="grid items-center gap-5 sm:grid-cols-2">
@@ -284,7 +284,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         {/* 3. risk */}
         <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שמצאנו, מהדחוף ביותר.">
           {risks.length ? (
-            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
+            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a, i) => <RiskCard key={`${i} ${a.title}`} alert={a} />)}</div>
           ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}
           <div className="card mt-4">
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />
@@ -339,7 +339,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
               )}
               {pat?.authors?.length > 0 && (
                 <div className="card lg:col-span-4">
-                  <CardTitle title={r.platform === 'instagram' ? 'החשבונות הכי נצפים' : 'הערוצים הכי נצפים'} sub="כמה סרטונים מכל אחד" />
+                  <CardTitle title={r.platform === 'instagram' ? 'החשבונות הכי נצפים' : r.platforms ? 'הערוצים והחשבונות הכי נצפים' : 'הערוצים הכי נצפים'} sub="כמה סרטונים מכל אחד" />
                   <ol className="mt-2 grid gap-1.5">
                     {pat.authors.map((a) => (
                       <li key={a.name} className="flex justify-between gap-3 text-[15px]">

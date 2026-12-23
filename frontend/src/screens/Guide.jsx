@@ -1,5 +1,6 @@
 import { Button, Header, Kicker, Lead, Page, StepCard, Stepper, SubStep, Title } from '../components/ui'
 import AppIcon from '../components/AppIcon'
+import AgentCard from '../components/AgentCard'
 
 // A web address inside Hebrew text: always left-to-right and on its own, so it never breaks or flips
 const Url = ({ children }) => (
@@ -65,6 +66,9 @@ export default function Guide({ app, onApp, onNext }) {
 
           {/* step 1 in one card, its parts in order: A pick the app, B follow the taps */}
           <StepCard n={1} title="מורידים את הקובץ מהאפליקציה">
+          <AgentCard />
+
+          <p className="mb-4 text-[15px] font-bold text-sub">או מורידים לבד:</p>
           <h3 className="flex items-center gap-2 text-[17px] font-bold"><SubStep>א</SubStep>מאיזו אפליקציה?</h3>
           <div className="mt-3.5 mb-5 flex flex-wrap gap-2.5" role="group" aria-label="בחירת אפליקציה">
             {APP_CHIPS.map(([key, name]) => (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { APPS, words } from '../lib/report'
+import { appNames, words } from '../lib/report'
 import { childAge } from '../lib/age'
 import ConfirmDialog from './ConfirmDialog'
 
@@ -26,7 +26,7 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onEdit, onRemove }) 
   const w = words(kid.child)
   const line = (k) => {
     const kw = words(k.child)
-    return `${childAge(k.child) ? `${kw.kid} ${childAge(k.child)} · ` : ''}${APPS[k.platform] || ''}${k.fromFile ? '' : ' · דוגמה'}`
+    return `${childAge(k.child) ? `${kw.kid} ${childAge(k.child)} · ` : ''}${appNames(k.platform === 'combined' ? k.reports?.week ?? k : k)}${k.fromFile ? '' : ' · דוגמה'}`
   }
   const choose = (fn) => () => { setOpen(false); setActionsFor(null); fn() }
 

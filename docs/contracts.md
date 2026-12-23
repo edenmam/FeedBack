@@ -34,7 +34,7 @@
 - `platforms`: האפליקציות שבדוח, למשל `["tiktok","youtube"]`
 - `stats.byPlatform`: סרטונים ודקות לכל אפליקציה, למשל `{"youtube":{"videos":143,"minutes":572}}`
 
-וכל פריט ב-`watched`, `searches` ו-`messages` מקבל `platform`, כדי להראות מאיפה הוא הגיע.
+וכל פריט ב-`watched`, `searches`, `messages`, `likes` ו-`comments` מקבל `platform`, כדי להראות מאיפה הוא הגיע.
 
 ---
 
