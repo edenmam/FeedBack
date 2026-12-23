@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Button, CardTitle, Header, Kicker, Lead, Page, Title } from '../components/ui'
 import Gauge from '../components/charts/Gauge'
 import Ring from '../components/charts/Ring'
@@ -15,6 +15,8 @@ import TopicRow from '../components/TopicRow'
 import { childAge } from '../lib/age'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
+import ReminderDialog from '../components/ReminderDialog'
+import { AccountContext } from '../lib/account'
 import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
 import { trendsOf } from '../lib/parsers'
 import { weeklyTip } from '../lib/weeklyTip'
@@ -78,6 +80,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const [opened, setOpened] = useState(null) // names of open topics; null = the default (first risky topic open)
   const wide = useWide()
   const [copied, setCopied] = useState(false)
+  const loggedIn = !!useContext(AccountContext) // the email reminder needs an account
+  const [reminder, setReminder] = useState(false) // the reminder window is open
   const topics = useMemo(() => colorTopics(r?.topics), [r])
   const sorted = useMemo(() => [...topics].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.percent - a.percent), [topics])
   const firstRisky = sorted.find((t) => t.level === 'red')?.name
@@ -174,10 +178,12 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
           <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
             <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
             <div className="flex flex-wrap gap-2">
+              {loggedIn && <Button aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 תזכורת במייל</Button>}
               <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
               <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
             </div>
           </div>
+          {loggedIn && <ReminderDialog open={reminder} onClose={() => setReminder(false)} />}
           {copied && <p role="status" className="no-print mt-2 text-sm font-bold text-ind">הסיכום הועתק. אפשר להדביק בהודעה להורה השני.</p>}
           {period === 'month' && days < 28 && (
             <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
