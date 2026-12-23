@@ -2,16 +2,19 @@ import { fmtDate } from '../lib/report'
 
 const AREAS = [['messages', 'הודעות'], ['content', 'תוכן'], ['screenTime', 'זמן מסך'], ['sleep', 'שעות שינה']]
 
-// This week/month next to the one before, both from the parent's file (report.compare, made by parsers/compare.js):
+// This week/month next to the one before (report.compare, made by parsers/compare.js). The one before is a report saved
+// earlier (source 'saved') or comes from the same file:
 // safety first (score, content, alerts, risk areas), then viewing. The period before goes through the same analysis.
-// compare null = the file does not go back far enough: say how to get a longer one.
+// compare null = no saved report from then, and the file does not go back far enough: say what to do.
 export default function CompareCard({ report, P }) {
   const cmp = report.compare
   if (!cmp) {
+    // a report with less than half the period is too short to compare the next one with
+    const usableNext = report.fromFile && (report.stats?.daily?.length ?? 0) >= P.days / 2
     return (
       <div className="card">
         <h3 className="text-lg font-extrabold">לעומת {P.prev}</h3>
-        <p className="mt-1 text-[15px] text-sub">בקובץ הזה אין מספיק נתונים מ{P.prev}. כדי להשוות, מורידים מהאפליקציה קובץ שמכסה לפחות {P.days * 2} ימים.</p>
+        <p className="mt-1 text-[15px] text-sub">עוד אין לנו מספיק נתונים מ{P.prev}. {usableNext ? `מעלים קובץ חדש ${P.next}, ונשווה אותו לדוח הזה. כדי להשוות כבר עכשיו, מורידים` : 'כדי להשוות, מורידים'} מהאפליקציה קובץ שמכסה לפחות {P.days * 2} ימים.</p>
       </div>
     )
   }
@@ -30,6 +33,8 @@ export default function CompareCard({ report, P }) {
         <h3 className="text-lg font-extrabold">לעומת {P.prev}</h3>
         <span className="text-sm text-sub">{fmtDate(prev.from)} – {fmtDate(prev.to)} מול {fmtDate(cur.from)} – {fmtDate(cur.to)}</span>
       </div>
+
+      {cmp.source === 'saved' && <p className="mt-1 text-sm text-sub">ההשוואה היא לדוח קודם ששמור אצלכם.</p>}
 
       {safety?.length > 0 && (
         <>
@@ -53,26 +58,26 @@ export default function CompareCard({ report, P }) {
       )}
 
       <h4 className="mt-5 font-bold">צפייה</h4>
-      <Viewing cur={cur} prev={prev} P={P} />
+      <Viewing cur={cur} prev={prev} saved={cmp.source === 'saved'} P={P} />
     </div>
   )
 }
 
-// When the file covers only part of the period before, compare per-day averages
-function Viewing({ cur, prev, P }) {
-  const partial = prev.days < cur.days
+// When the two periods do not have the same number of days, compare per-day averages
+function Viewing({ cur, prev, saved, P }) {
+  const partial = prev.days !== cur.days
   const per = (n, period) => (partial ? n / period.days : n)
   const rows = [
     partial
       ? { k: 'דקות צפייה ביום', a: per(prev.minutes, prev), b: per(cur.minutes, cur), fmt: (v) => v.toFixed(0), goodIsUp: false }
       : { k: 'שעות צפייה', a: prev.minutes / 60, b: cur.minutes / 60, fmt: (v) => v.toFixed(1), goodIsUp: false },
     { k: 'צפייה בלילה', a: prev.nightPercent, b: cur.nightPercent, fmt: (v) => `${v}%`, points: true, goodIsUp: false },
-    { k: partial ? 'חיפושים ביום' : 'חיפושים', a: per(prev.searches, prev), b: per(cur.searches, cur), fmt: (v) => (partial ? v.toFixed(1) : String(v)), neutral: true },
+    { k: partial ? 'חיפושים ביום' : 'חיפושים', a: prev.searches == null ? null : per(prev.searches, prev), b: per(cur.searches, cur), fmt: (v) => (partial ? v.toFixed(1) : String(v)), neutral: true },
     { k: partial ? 'הודעות ביום' : 'הודעות', a: per(prev.messages ?? 0, prev), b: per(cur.messages ?? 0, cur), fmt: (v) => (partial ? v.toFixed(1) : String(v)), neutral: true },
-  ]
+  ].filter((r) => r.a != null && r.b != null)
   return (
     <>
-      {partial && <p className="mt-1 text-sm text-sub">{P.inPrev} יש בקובץ רק {prev.days} ימים, לכן משווים ממוצע ליום.</p>}
+      {partial && <p className="mt-1 text-sm text-sub">{saved ? `בדוח השמור יש ${prev.days} ימים ובדוח הזה ${cur.days}` : `${P.inPrev} יש בקובץ רק ${prev.days} ימים`}, לכן משווים ממוצע ליום.</p>}
       <ul className="mt-2.5 grid grid-cols-2 gap-3 lg:grid-cols-4">{rows.map((r) => <Row key={r.k} {...r} small />)}</ul>
     </>
   )

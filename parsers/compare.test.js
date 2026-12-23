@@ -80,3 +80,62 @@ test("safetyOf reads the same fields from any report", () => {
     alerts: [{ level: "red", type: "message" }, { level: "red", type: "search" }, { level: "yellow", type: "night" }], areas: { sleep: 50 } });
   assert.deepEqual(s, { safetyScore: 55, okPercent: 60, urgent: 2, suspicious: 1, areas: { sleep: 50 } });
 });
+
+// ---------- compared with a report saved earlier ----------
+const { summaryOf, compareReports } = require("./compare");
+const addDay = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+// a finished report that ends on `to` and has `n` days
+const rep = (to, { n = 7, platform = "tiktok", score = 60, minutes = 700 } = {}) => ({
+  platform, range: { from: addDay(to, 1 - n), to }, safetyScore: score, areas: { sleep: 10 },
+  stats: { videos: 100, minutes, nightPercent: 5, messages: 3, searches: 20 }, topics: [], alerts: [], searches: [],
+});
+const savedOn = (...reports) => reports.map(summaryOf);
+
+test("compares with the saved report of the week before, without a long file", () => {
+  const c = compareReports(rep("2026-12-16"), savedOn(rep("2026-12-02", { score: 10 }), rep("2026-12-09", { score: 40, minutes: 500 })));
+  assert.equal(c.source, "saved");
+  assert.deepEqual([c.prev.from, c.prev.to, c.prev.minutes, c.safety.prev.safetyScore], ["2026-12-03", "2026-12-09", 500, 40]);
+  assert.deepEqual([c.cur.to, c.cur.minutes, c.cur.searches, c.safety.cur.safetyScore], ["2026-12-16", 700, 20, 60]);
+});
+
+test("an upload a day or two early or late still counts, a skipped week does not", () => {
+  const prevOf = to => compareReports(rep("2026-12-16"), savedOn(rep(to)))?.prev.to ?? null;
+  assert.deepEqual(["2026-12-06", "2026-12-07", "2026-12-11", "2026-12-12", "2026-12-16", "2026-12-02"].map(prevOf),
+    [null, "2026-12-07", "2026-12-11", null, null, null]);
+  // the closest one wins; between two as close, the one that does not overlap
+  assert.equal(compareReports(rep("2026-12-16"), savedOn(rep("2026-12-10"), rep("2026-12-08"), rep("2026-12-07"))).prev.to, "2026-12-08");
+});
+
+test("a month may be up to 5 days off", () => {
+  const prevOf = to => compareReports(rep("2026-12-31", { n: 30 }), savedOn(rep(to, { n: 30 })), 30)?.prev.to ?? null;
+  assert.deepEqual(["2026-11-25", "2026-11-26", "2026-12-06", "2026-12-07"].map(prevOf), [null, "2026-11-26", "2026-12-06", null]);
+});
+
+test("another app, or less than half a period, is not compared", () => {
+  assert.equal(compareReports(rep("2026-12-16"), savedOn(rep("2026-12-09", { platform: "youtube" }))), null);
+  assert.equal(compareReports(rep("2026-12-16"), savedOn(rep("2026-12-09", { n: 3 }))), null);
+  assert.equal(compareReports(rep("2026-12-16", { n: 3 }), savedOn(rep("2026-12-09"))), null);
+});
+
+test("saved first; the file when nothing is saved, or when it covers the period better", () => {
+  const file = days => ({ cur: { days: 7 }, prev: { days }, safety: {} });
+  const src = (saved, f) => compareReports(rep("2026-12-16"), savedOn(...saved), 7, f)?.source ?? null;
+  assert.equal(src([rep("2026-12-09")], file(7)), "saved");
+  assert.equal(src([rep("2026-12-08")], file(5)), "saved"); // the file has only part of that week
+  assert.equal(src([rep("2026-12-08")], file(7)), "file"); // the saved one is a day off, the file is exact
+  assert.equal(src([rep("2026-12-09", { n: 5 })], file(7)), "file");
+  assert.equal(src([], file(7)), "file");
+  assert.equal(src([], null), null);
+});
+
+test("an older saved report without a search count: from its comparison, its list, or unknown", () => {
+  const old = extra => { const r = { ...rep("2026-12-09"), ...extra }; delete r.stats.searches; return summaryOf(r).searches; };
+  assert.equal(old({ compare: { cur: { searches: 31 } } }), 31);
+  assert.equal(old({ searches: [{ text: "a", count: 3 }, { text: "b", count: 1 }] }), 4);
+  assert.equal(old({ searches: Array.from({ length: 14 }, (_, i) => ({ text: String(i), count: 1 })) }), null);
+});
+
+test("a summary keeps numbers only: no names, quotes or searches", () => {
+  const r = { ...rep("2026-12-09"), child: { name: "שירה" }, searches: [{ text: "secret words", count: 1 }], alerts: [{ level: "red", type: "message", from: "someone", quote: "hello there" }] };
+  assert.doesNotMatch(JSON.stringify(summaryOf(r)), /שירה|secret|someone|hello/);
+});

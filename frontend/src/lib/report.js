@@ -13,17 +13,25 @@ export const C = { ink: '#111827', sub: '#64748b', track: '#eeedf5', purple: '#6
 // Topic colours: calm brand tones for ordinary topics, coral and rose for risky ones
 const CALM = ['#6366f1', '#818cf8', '#38bdf8', '#14b8a6', '#4338ca', '#a5b4fc', '#0ea5e9']
 const HOT = ['#f25c6e', '#e11d48', '#fb7185']
+// "אחר" = videos we could not match to a topic: we don't know what is in them, so the report shows them in yellow, not as good.
+// Only the display changes: the safety score and saved reports keep the analysis' own level.
+const OTHER = 'אחר'
+const OTHER_COLOR = '#fbbf24'
 export function colorTopics(topics = []) {
   let c = 0
   let h = 0
-  return topics.map((t) => ({ ...t, color: t.level === 'red' ? HOT[h++ % HOT.length] : CALM[c++ % CALM.length] }))
+  return topics.map((t) => {
+    if (t.level === 'red') return { ...t, color: HOT[h++ % HOT.length] }
+    if (t.name === OTHER) return { ...t, level: 'yellow', color: OTHER_COLOR, darkText: true }
+    return { ...t, color: CALM[c++ % CALM.length] }
+  })
 }
 
 export const APPS = { tiktok: 'טיקטוק', youtube: 'יוטיוב', instagram: 'אינסטגרם' }
 // Words that change with the report's period
 export const PERIODS = {
-  week: { label: 'שבועי', this: 'השבוע', inThe: 'בשבוע', days: 7, prev: 'השבוע הקודם', inPrev: 'בשבוע הקודם' },
-  month: { label: 'חודשי', this: 'החודש', inThe: 'בחודש', days: 30, prev: 'החודש הקודם', inPrev: 'בחודש הקודם' },
+  week: { label: 'שבועי', this: 'השבוע', inThe: 'בשבוע', days: 7, prev: 'השבוע הקודם', inPrev: 'בשבוע הקודם', next: 'בעוד שבוע' },
+  month: { label: 'חודשי', this: 'החודש', inThe: 'בחודש', days: 30, prev: 'החודש הקודם', inPrev: 'בחודש הקודם', next: 'בעוד חודש' },
 }
 export const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
 export const isNight = (h) => h >= 23 || h < 6
