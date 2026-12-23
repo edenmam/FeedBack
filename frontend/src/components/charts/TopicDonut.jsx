@@ -8,7 +8,7 @@ const label = ({ cx, cy, midAngle, innerRadius, outerRadius, payload }) => {
     const r = (innerRadius + outerRadius) / 2
     const a = (-midAngle * Math.PI) / 180
     return (
-      <text x={cx + r * Math.cos(a)} y={cy + r * Math.sin(a)} fill="#fff" fontSize={15} fontWeight={800}
+      <text x={cx + r * Math.cos(a)} y={cy + r * Math.sin(a)} fill={payload.darkText ? '#3b2500' : '#fff'} fontSize={15} fontWeight={800}
         textAnchor="middle" dominantBaseline="middle" pointerEvents="none">
         {payload.percent}%
       </text>

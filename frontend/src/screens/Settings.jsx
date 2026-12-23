@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button, Header, Kicker, Lead, Page, Title } from '../components/ui'
+import ReminderCard from '../components/ReminderCard'
 import { words } from '../lib/report'
 import { ageFrom, birthdayRange, childAge } from '../lib/age'
 
@@ -100,6 +101,8 @@ export default function Settings({ kid, otherNames = [], onSave, onBack }) {
             <Button onClick={save} disabled={!!nameError} className="w-full sm:w-auto">שמירה</Button>
             <Button variant="ghost" onClick={onBack} className="w-full sm:w-auto">ביטול</Button>
           </div>
+
+          <ReminderCard />
         </main>
       </Page>
     </>

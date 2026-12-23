@@ -2,6 +2,7 @@
 const http = require("http");
 const config = require("./config"); // first: it loads .env
 const { createApp } = require("./app");
+const { startReminderScheduler } = require("./services/reminder.service");
 
 const server = http.createServer(createApp());
 
@@ -10,6 +11,8 @@ server.listen(config.port, () =>
     `FeedBack running at http://localhost:${config.port} (${config.openai.enabled ? "AI: " + config.openai.model : "mock mode, no OpenAI key"})`,
   ),
 );
+
+startReminderScheduler();
 
 // Ctrl+C or a stop from the host: finish open requests, then exit
 for (const signal of ["SIGINT", "SIGTERM"]) {
