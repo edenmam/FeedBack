@@ -1,3 +1,5 @@
+import { useContext } from 'react'
+import { HomeContext } from '../lib/home'
 import { AccountBadge } from './Account'
 
 // Small building blocks shared by all screens
@@ -6,12 +8,25 @@ export function Page({ children, wide = false }) {
   return <div className={`mx-auto w-full ${wide ? 'max-w-[1180px]' : 'max-w-[1080px]'} px-4 sm:px-[4vw] xl:px-8`}>{children}</div>
 }
 
+// The logo, as a link to the report (or the start screen) wherever the app says where it leads
+function Logo() {
+  const home = useContext(HomeContext)
+  const img = <img src="/logo.png" alt="FeedBack" className="h-9 w-auto sm:h-11" />
+  if (!home) return img
+  const open = (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // a new tab or window, like any link
+    e.preventDefault()
+    home.go()
+  }
+  return <a href={home.href} aria-label={home.label} onClick={open} className="rounded-md">{img}</a>
+}
+
 export function Header({ children }) {
   return (
     <header className="sticky top-0 z-10 border-b border-line bg-white/90 backdrop-blur">
       <Page wide>
         <div className="flex min-h-[64px] items-center gap-4">
-          <img src="/logo.png" alt="FeedBack" className="h-9 w-auto sm:h-11" />
+          <Logo />
           <div className="ms-auto text-start text-sm text-sub sm:text-end" dir="rtl">{children}</div>
           <AccountBadge />
         </div>
