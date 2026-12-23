@@ -11,7 +11,7 @@ const SITE = 'https://feedback-6l5r.onrender.com'
 // *bold* is WhatsApp's own. Kept short: the whole text travels inside a WhatsApp link, where every Hebrew letter takes 6 characters.
 export const agentPrompt = () => `היי!
 
-אני רוצה שתגדיר עבורי תהליך אוטומטי שבועי לאיסוף נתוני הפעילות והצפייה של הילד/ה שלי ברשתות החברתיות ולהעלאתם לאפליקציית FeedBack.
+אני רוצה שתגדיר עבורי תהליך אוטומטי שבועי לאיסוף נתוני הפעילות והצפייה שלי ברשתות החברתיות ולהעלאתם לאפליקציית FeedBack.
 
 *1. חיבור לחשבונות*
 
