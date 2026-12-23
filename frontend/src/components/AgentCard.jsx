@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AGENT, agentPrompt } from '../lib/agentPrompt'
+import { AGENT, agentPrompt, whatsappLink } from '../lib/agentPrompt'
 
 // Copies text. The older way is the fallback for browsers (and http addresses) without navigator.clipboard.
 async function copyText(text) {
@@ -19,8 +19,8 @@ async function copyText(text) {
 
 const TIMES = [[false, 'פעם אחת'], [true, 'כל שבוע, אוטומטית']]
 
-// The other way to do step 1: an AI agent gets the files. A click copies the Hebrew instructions and opens the agent;
-// we know of no Instinct link that fills in a message, so the parent pastes it once.
+// The other way to do step 1: an AI agent gets the files. The main button opens the WhatsApp chat with the agent,
+// with the Hebrew message already written. Without WhatsApp, the parent copies the message and pastes it in the agent's own app.
 export default function AgentCard() {
   const [weekly, setWeekly] = useState(false)
   const [copied, setCopied] = useState(null) // null | 'ok' | 'error'
@@ -47,23 +47,25 @@ export default function AgentCard() {
         ))}
       </div>
 
-      <a href={AGENT.url} target="_blank" rel="noopener noreferrer" onClick={copy}
+      <a href={whatsappLink(text)} target="_blank" rel="noopener noreferrer"
         className="mt-3 flex min-h-[56px] items-center justify-between gap-3 rounded-[14px] border-2 border-ind bg-ind px-4 py-2.5 font-extrabold text-white hover:bg-ind-dark sm:max-w-[420px]">
-        <span>מעתיקים את ההוראות ופותחים את <bdi>{AGENT.name}</bdi></span>
+        <span>פותחים את <bdi>{AGENT.name}</bdi> בוואטסאפ</span>
         <span aria-hidden="true">↗</span>
       </a>
+      <p className="mt-3 text-[15px] text-slate-600">ההודעה כבר כתובה, רק לוחצים על שליחה.</p>
 
-      <p role="status" className={`mt-3 text-[15px] ${copied === 'ok' ? 'font-bold text-[#047857]' : copied ? 'font-bold text-[#b91c1c]' : 'text-slate-600'}`}>
-        {copied === 'ok' ? '✓ ההוראות הועתקו. מדביקים אותן בצ׳אט של הסוכן ושולחים.'
-          : copied ? 'ההעתקה לא הצליחה. מסמנים את ההוראות כאן למטה ומעתיקים ידנית.'
-            : 'הלחיצה מעתיקה את ההוראות. ב-Instinct מדביקים אותן בצ׳אט ושולחים.'}
+      <p className="mt-1 text-[14px] text-slate-600">
+        בלי וואטסאפ? <button type="button" onClick={copy} className="cursor-pointer py-1 font-bold text-ind underline">מעתיקים את ההודעה</button> ומדביקים אותה <a href={AGENT.url} target="_blank" rel="noopener noreferrer" className="font-bold text-ind underline">באפליקציה של <bdi>{AGENT.name}</bdi></a>.
+      </p>
+      <p role="status" className={`text-[14px] font-bold ${copied === 'ok' ? 'text-[#047857]' : 'text-[#b91c1c]'}`}>
+        {copied === 'ok' ? '✓ ההודעה הועתקה.' : copied ? 'ההעתקה לא הצליחה. מסמנים את ההודעה כאן למטה ומעתיקים ידנית.' : ''}
       </p>
       <p className="mt-1 text-[14px] text-slate-600">עוד אין לכם Instinct? כרגע מצטרפים בהזמנה ממי שכבר משתמש, או דרך רשימת ההמתנה באתר. מגיל 18.</p>
       {weekly && <p className="mt-1 text-[14px] text-slate-600">הסוכן יבקש מכם להיכנס שוב לחשבון אם צריך, ואת הקובץ מעלים לכאן בעצמכם.</p>}
 
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-2">
-        <summary className="cursor-pointer py-1.5 text-[14px] font-bold text-ind">מה כתוב בהוראות?</summary>
-        <div tabIndex={0} role="region" aria-label="ההוראות לסוכן" className="mt-1.5 max-h-[260px] overflow-y-auto rounded-xl border border-line bg-white p-3.5 text-[14px] leading-relaxed whitespace-pre-wrap">{text}</div>
+        <summary className="cursor-pointer py-1.5 text-[14px] font-bold text-ind">מה כתוב בהודעה?</summary>
+        <div tabIndex={0} role="region" aria-label="ההודעה לסוכן" className="mt-1.5 max-h-[260px] overflow-y-auto rounded-xl border border-line bg-white p-3.5 text-[14px] leading-relaxed whitespace-pre-wrap">{text}</div>
       </details>
 
       <p className="mt-2 border-t border-[#e6e2fa] pt-3 text-[13px] text-slate-600">

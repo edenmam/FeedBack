@@ -1,18 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AGENT, agentPrompt } from './agentPrompt.js'
+import { AGENT, agentPrompt, whatsappLink } from './agentPrompt.js'
 
-test('the weekly part is only in the weekly instructions', () => {
-  assert.ok(!agentPrompt().includes('פעם בשבוע'))
-  assert.ok(agentPrompt({ weekly: true }).includes('פעם בשבוע, באופן אוטומטי'))
+const both = [agentPrompt(), agentPrompt({ weekly: true })]
+
+test('the weekly part is only in the weekly message', () => {
+  assert.ok(!both[0].includes('כל שבוע'))
+  assert.ok(both[1].includes('כל שבוע באופן אוטומטי'))
 })
 
-test('both versions name the 3 export pages, JSON, and never ask for a password in the chat', () => {
-  for (const text of [agentPrompt(), agentPrompt({ weekly: true })]) {
-    for (const part of ['tiktok.com', 'accountscenter.instagram.com', 'takeout.google.com', 'JSON', 'אל תבקשו ממני סיסמה', 'מחקו את פרטי הכניסה']) assert.ok(text.includes(part), part)
+test('both versions name the 3 apps, JSON, and never ask for a password in the chat', () => {
+  for (const text of both) {
+    for (const part of ['טיקטוק', 'accountscenter.instagram.com', 'takeout.google.com', 'JSON', "בלי סיסמאות בצ'אט", 'מחקו את פרטי הכניסה']) assert.ok(text.includes(part), part)
   }
 })
 
-test('the agent opens over https', () => {
-  assert.equal(new URL(AGENT.url).protocol, 'https:')
+test('the WhatsApp link goes to the agent, carries the whole message and stays under 8,000 characters', () => {
+  for (const text of both) {
+    const url = new URL(whatsappLink(text))
+    assert.equal(url.origin + url.pathname, `https://wa.me/${AGENT.whatsapp}`)
+    assert.equal(url.searchParams.get('text'), text)
+    assert.ok(url.href.length < 8000, String(url.href.length))
+  }
 })
