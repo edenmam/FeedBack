@@ -15,6 +15,14 @@ test('both versions name the 3 apps, JSON, and never ask for a password in the c
   }
 })
 
+test('the files go to the parent\'s own device and nowhere else; the weekly message only asks for a reminder', () => {
+  for (const text of both) {
+    assert.ok(text.includes('להוריד אותו ישירות למכשיר שלי, בלי לפתוח את ה-ZIP') && text.includes('אל תעלו ואל תשלחו אותו לשום מקום אחר'))
+    assert.ok(!text.includes('#agent'))
+  }
+  assert.ok(both[1].includes('ושלחו לי תזכורת כשהם מוכנים להורדה.'))
+})
+
 test('the WhatsApp link goes to the agent, carries the whole message and stays under 8,000 characters', () => {
   for (const text of both) {
     const url = new URL(whatsappLink(text))

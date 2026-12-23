@@ -19,7 +19,7 @@ async function copyText(text) {
 
 const TIMES = [[false, 'פעם אחת'], [true, 'כל שבוע, אוטומטית']]
 
-// The other way to do step 1: an AI agent gets the files. The main button opens the WhatsApp chat with the agent,
+// The other way to do step 1: an AI agent helps to get the files, and the parent uploads them. The main button opens the WhatsApp chat with the agent,
 // with the Hebrew message already written. Without WhatsApp, the parent copies the message and pastes it in the agent's own app.
 export default function AgentCard() {
   const [weekly, setWeekly] = useState(false)
@@ -35,8 +35,8 @@ export default function AgentCard() {
 
   return (
     <section aria-labelledby="agent-title" className="mb-7 rounded-[18px] border-2 border-[#dcd7fb] bg-[#faf9ff] p-4 sm:p-5">
-      <h3 id="agent-title" className="text-[17px] font-extrabold">🤖 רוצים שסוכן ה-AI <bdi>Instinct</bdi> יוריד את הקבצים בשבילכם?</h3>
-      <p className="mt-1 text-[15px] text-slate-600">הוא מדבר איתכם בעברית ומבקש את הקבצים מטיקטוק, מאינסטגרם ומיוטיוב. אתם מאשרים את הכניסה לחשבונות.</p>
+      <h3 id="agent-title" className="text-[17px] font-extrabold">🤖 רוצים שסוכן ה-AI <bdi>Instinct</bdi> יעזור לכם להשיג את הקבצים?</h3>
+      <p className="mt-1 text-[15px] text-slate-600">הוא מדבר איתכם בעברית, מבקש את הקבצים מטיקטוק, מאינסטגרם ומיוטיוב, ואומר לכם כשהם מוכנים. אתם מאשרים את הכניסה ומעלים את הקבצים לכאן.</p>
 
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="כל כמה זמן">
         {TIMES.map(([value, label]) => (
@@ -61,7 +61,7 @@ export default function AgentCard() {
         {copied === 'ok' ? '✓ ההודעה הועתקה.' : copied ? 'ההעתקה לא הצליחה. מסמנים את ההודעה כאן למטה ומעתיקים ידנית.' : ''}
       </p>
       <p className="mt-1 text-[14px] text-slate-600">עוד אין לכם Instinct? כרגע מצטרפים בהזמנה ממי שכבר משתמש, או דרך רשימת ההמתנה באתר. מגיל 18.</p>
-      {weekly && <p className="mt-1 text-[14px] text-slate-600">הסוכן יבקש מכם להיכנס שוב לחשבון אם צריך, ואת הקובץ מעלים לכאן בעצמכם.</p>}
+      {weekly && <p className="mt-1 text-[14px] text-slate-600">בכל שבוע תקבלו הודעה כשהקבצים מוכנים, ותעלו אותם לכאן יחד.</p>}
 
       <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)} className="mt-2">
         <summary className="cursor-pointer py-1.5 text-[14px] font-bold text-ind">מה כתוב בהודעה?</summary>
