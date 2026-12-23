@@ -30,9 +30,6 @@ src/
   lib/aiAlerts.js       what is sent to the AI server (no names) and which alerts are taken from its answer
   lib/readExport.js     opens the ZIP/JSON, picks the TikTok or YouTube parser, and gives clear errors for a wrong or empty file
   lib/agentPrompt.js    the Hebrew instructions for the AI agent that gets the files, and the agent the guide links to
-  lib/agentLink.js      the secret upload link for the AI agent (#agent=TOKEN): makes, hashes and reads the token
-  api/agentLinks.js     saves and cancels those links in Supabase, and saves the agent's report
-  screens/AgentUpload.jsx  the page behind the link: no login, takes one file per app, adds one report and never shows one
   api/useReport.js      React Query hooks: useReport() for the report screen, useAnalyze() for the upload
   mocks/report.json     the mock report (copy of docs/report-example.json, see below)
   mocks/report-month.json  monthly fixture for the sample (made by sample-data/make-month-sample.js)

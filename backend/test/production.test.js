@@ -14,7 +14,6 @@ const body = fs.readFileSync(path.join(ROOT, "docs", "parsed-example.json"), "ut
 const key = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const otherKey = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const children = [];
-const links = new Set(["A".repeat(43), "B".repeat(43)]); // the working upload links of AI agents
 let supabase, supabaseUrl, appDir;
 
 const listen = (s) => new Promise((r) => s.listen(0, () => r(s.address().port)));
@@ -55,13 +54,7 @@ test.before(async () => {
   fs.mkdirSync(path.join(appDir, "assets"));
   fs.writeFileSync(path.join(appDir, "index.html"), "<title>the new app</title>");
   fs.writeFileSync(path.join(appDir, "assets", "index-abc.js"), "1");
-  supabase = http.createServer(async (req, res) => {
-    if (req.url === "/rest/v1/rpc/agent_link_child") {
-      let sent = "";
-      for await (const c of req) sent += c;
-      res.writeHead(200, { "Content-Type": "application/json" });
-      return res.end(JSON.stringify(links.has(JSON.parse(sent).token) ? { name: "x", gender: "f", age: 9 } : null));
-    }
+  supabase = http.createServer((req, res) => {
     res.writeHead(req.url.endsWith("/jwks.json") ? 200 : 404, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ keys: [{ ...key.publicKey.export({ format: "jwk" }), kid: "test", alg: "ES256", use: "sig" }] }));
   });
@@ -98,15 +91,4 @@ test("the AI needs a valid login, and stops at the parent's daily limit", async 
   assert.equal((await analyze(base, token("a"))).status, 200);
   assert.equal((await analyze(base, token("a"))).status, 429);
   assert.equal((await analyze(base, token("b"))).status, 200);
-});
-
-test("an AI agent's upload link may use the AI too, with its own daily limit; a wrong one may not", async () => {
-  const base = await start({ SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test", AI_DAILY_LIMIT_PER_PARENT: "2", AI_DAILY_LIMIT_TOTAL: "3" });
-  const ask = (link) => fetch(`${base}/api/analyze`, { method: "POST", headers: { "Content-Type": "application/json", "X-Agent-Link": link }, body }).then((r) => r.status);
-  for (const link of ["", "short", "C".repeat(43), "A".repeat(44)]) assert.equal(await ask(link), 401, link);
-  assert.equal((await fetch(`${base}/api/analyze?link=${"A".repeat(43)}`, { method: "POST", body })).status, 401); // never from the address
-  assert.deepEqual([await ask("A".repeat(43)), await ask("A".repeat(43)), await ask("A".repeat(43))], [200, 200, 429]);
-  assert.deepEqual([await ask("B".repeat(43)), await ask("B".repeat(43))], [200, 429]); // the limit for everyone together
-  // a link opens only the AI check, never the parent's children or reports
-  for (const p of ["/api/kids", "/api/reports?kid=1"]) assert.equal((await fetch(base + p, { headers: { "X-Agent-Link": "A".repeat(43) } })).status, 401, p);
 });

@@ -6,7 +6,4 @@ import { createClient } from '@supabase/supabase-js'
 const url = import.meta.env.VITE_SUPABASE_URL
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
 
-// keepalive: the click that saves an agent's link also opens WhatsApp, and the save must finish even if this page is left
-const send = (input, init) => fetch(input, String(input).includes('/rest/v1/agent_links') ? { ...init, keepalive: true } : init)
-
-export const supabase = url && key ? createClient(url, key, { global: { fetch: send } }) : null
+export const supabase = url && key ? createClient(url, key) : null

@@ -43,8 +43,6 @@ Without Supabase keys the app runs as before: no login, everything kept in the b
 4. Run `npm run setup` once (repo root), then `npm start` and, in another terminal, `npm run dev:frontend`. Open http://localhost:5173 and open an account.
 5. The backend reads a parent's saved reports at `GET /api/reports?kid=<id>&period=week` (with their login token).
 
-**The AI agent's upload link.** On the guide page, a logged-in parent can send an AI agent a secret link (`/#agent=TOKEN`) that only adds reports for one child. It needs the `agent_links` part of [`supabase/schema.sql`](supabase/schema.sql): run the whole file again before putting this version online. The database keeps only the token's hash, a link ends after 90 days, and the parent can cancel it on the same page.
-
 Never commit `.env` or `.env.local`, and never use the secret (service_role) key in the app.
 
 ## Run the backend (AI analysis)
@@ -67,7 +65,7 @@ Settings are in `.env` (copy `.env.example`). Without `OPENAI_API_KEY` the serve
 | `GET /api/kids`, `GET /api/reports` | The logged-in parent's saved children and reports (Supabase; 503 without it) |
 | `/` | The built app (`npm run build`). Without a build, redirects to the old single-page report at `/legacy/` |
 
-`POST /api/analyze` needs a logged-in parent (or their AI agent's upload link, in the `X-Agent-Link` header) when Supabase is set up, and always in production. It also has a daily limit per parent and for everyone together (`AI_DAILY_LIMIT_*` in `.env.example`).
+`POST /api/analyze` needs a logged-in parent when Supabase is set up, and always in production. It also has a daily limit per parent and for everyone together (`AI_DAILY_LIMIT_*` in `.env.example`).
 
 How the backend is laid out (`backend/src/`):
 

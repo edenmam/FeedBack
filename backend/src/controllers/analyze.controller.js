@@ -9,7 +9,7 @@ const MAX_BODY = 2 * 1024 * 1024; // the app sends only the messages worth readi
 const usage = createUsage(config.limits);
 
 // Who is asking: { id }, or null after answering 401 / 503. Every request costs money, so online (and wherever
-// Supabase is set up) only a logged-in parent may ask, or their AI agent with a working upload link. In development without Supabase there is no login: { id: "local" }.
+// Supabase is set up) only a logged-in parent may ask. In development without Supabase there is no login: { id: "local" }.
 async function whoAsks(req, res) {
   if (!supabase.configured()) {
     if (!config.production) return { id: "local" };
@@ -18,8 +18,6 @@ async function whoAsks(req, res) {
   }
   const auth = await supabase.login(req);
   if (auth) return { id: auth.userClaims.id };
-  const link = await supabase.agentLink(req); // the parent's AI agent, with the same daily limits
-  if (link) return link;
   sendJson(res, 401, { error: "login required" });
   return null;
 }
