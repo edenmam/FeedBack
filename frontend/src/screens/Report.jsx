@@ -284,7 +284,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         {/* 3. risk */}
         <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שמצאנו, מהדחוף ביותר.">
           {risks.length ? (
-            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
+            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a, i) => <RiskCard key={`${i} ${a.title}`} alert={a} />)}</div>
           ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}
           <div className="card mt-4">
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />

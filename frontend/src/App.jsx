@@ -18,9 +18,9 @@ const newId = () => Math.random().toString(36).slice(2, 10)
 
 // Both reports at once: weekly, and monthly. For the sample, the monthly one is the fixture in mocks/report-month.json.
 // `kid` is the same child from before, if any: the new reports are compared with their saved ones.
-async function buildReports({ file, child, platform, kid, cloud }) {
+async function buildReports({ files, child, platform, kid, cloud }) {
   const build = async (period, fast) =>
-    analyzeExport({ file, child, platform, period, fast, saved: file ? await pastReports(kid, period, { cloud }) : [] })
+    analyzeExport({ files, child, platform, period, fast, saved: files.length ? await pastReports(kid, period, { cloud }) : [] })
   const [week, month] = await Promise.all([build('week', false), build('month', true)])
   return { week, month }
 }
@@ -57,7 +57,8 @@ export default function App({ initial, persist = saveKids }) {
 
   const go = (s) => { setScreen(s); history.replaceState(null, '', s === 'loading' ? '#upload' : `#${s}`); window.scrollTo(0, 0) }
 
-  const start = async (file, platform) => {
+  // `files`: one export per app, or none for the sample
+  const start = async (files) => {
     const same = kids.find((k) => k.child.name === form.name.trim()) // the same name updates that child
     // a birthday from the settings stays with the child, and the age follows it
     const birthday = same?.child.birthday
@@ -65,12 +66,12 @@ export default function App({ initial, persist = saveKids }) {
     setError(null)
     go('loading')
     try {
-      const reports = await buildReports({ file, child, platform: platform || form.app, kid: same, cloud })
+      const reports = await buildReports({ files, child, platform: form.app, kid: same, cloud })
       // keep the child's settings and weekly history when the same child gets a new report
-      const history = file ? addWeek(same?.history, reports.week) : sampleHistory(reports.week)
+      const history = files.length ? addWeek(same?.history, reports.week) : sampleHistory(reports.week)
       // the report being replaced goes into `past` too: it may be from before `past` existed
       const past = addPast(addPast(same?.past, same?.reports ?? {}), reports)
-      const kid = { ...same, id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports, history, past }
+      const kid = { ...same, id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!files.length, reports, history, past }
       setKids((ks) => (same ? ks.map((k) => (k.id === same.id ? kid : k)) : [...ks, kid]))
       setActiveId(kid.id)
       setPeriod('week')
@@ -117,7 +118,7 @@ export default function App({ initial, persist = saveKids }) {
     if (screen === 'settings' && active)
       return <Settings key={active.id} kid={active} otherNames={kids.filter((k) => k.id !== active.id).map((k) => k.child.name)} onSave={saveSettings} onBack={() => go('report')} />
     if (screen === 'upload')
-      return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} needsFile={needsFile(kids)} />
+      return <Upload form={form} onForm={setForm} onFiles={start} onSample={() => start([])} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} needsFile={needsFile(kids)} />
     if (screen === 'loading')
       return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
     if (screen === 'report' && active)
