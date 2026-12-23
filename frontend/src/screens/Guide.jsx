@@ -50,7 +50,7 @@ const GUIDES = {
 
 const APP_CHIPS = [['tiktok', 'טיקטוק'], ['youtube', 'יוטיוב'], ['instagram', 'אינסטגרם']]
 
-export default function Guide({ app, onApp, onNext }) {
+export default function Guide({ app, onApp, onNext, onReport }) {
   const g = GUIDES[app]
   return (
     <>
@@ -123,6 +123,7 @@ export default function Guide({ app, onApp, onNext }) {
           {/* the one main action on the screen */}
           <div className="mt-7 flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:gap-4">
             <Button onClick={onNext} className="w-full sm:w-auto">יש לי את הקובץ, לשלב 2 ←</Button>
+            {onReport && <Button variant="ghost" onClick={onReport} className="w-full sm:w-auto">חזרה לדוח →</Button>}
             <span className="text-sm text-sub">בשלב 2 מעלים את הקובץ ומקבלים את הדוח</span>
           </div>
         </main>
