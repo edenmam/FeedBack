@@ -3,15 +3,16 @@ import { analyzeExport, sampleReport } from './api/reportApi'
 import { ExportError } from './lib/readExport'
 import { addWeek, loadKids, sampleHistory, saveKids } from './lib/savedKids'
 import { addPast, pastReports } from './lib/pastReports'
+import { HomeContext } from './lib/home'
 import Guide from './screens/Guide'
 import Upload from './screens/Upload'
 import Loading from './screens/Loading'
 import Report from './screens/Report'
 import Help from './screens/Help'
 import Settings from './screens/Settings'
-import { ageFrom, childAge } from './lib/age'
+import { ageFrom } from './lib/age'
+import { formOf, needsFile, SAMPLE_FORM } from './lib/uploadForm'
 
-const SAMPLE_FORM = { name: 'שירה', gender: 'f', age: '9', app: 'tiktok' }
 const toChild = (form) => ({ name: form.name.trim(), gender: form.gender, age: Number(form.age) })
 const newId = () => Math.random().toString(36).slice(2, 10)
 
@@ -48,7 +49,7 @@ export default function App({ initial, persist = saveKids }) {
     if (['guide', 'upload', 'report', 'help', 'settings'].includes(hash)) return hash
     return saved.kids.length ? 'report' : 'guide'
   })
-  const [form, setForm] = useState(SAMPLE_FORM)
+  const [form, setForm] = useState(() => formOf(saved.kids.find((k) => k.id === saved.activeId) ?? saved.kids[0]))
   const [period, setPeriod] = useState('week')
   const [error, setError] = useState(null)
 
@@ -82,14 +83,14 @@ export default function App({ initial, persist = saveKids }) {
   const active = kids.find((k) => k.id === activeId) ?? kids[0]
   // "new report" for the same child: the form keeps their details; "add a child": an empty form
   const uploadFor = (kid) => {
-    setForm(kid ? { name: kid.child.name, gender: kid.child.gender, age: String(childAge(kid.child) || 9), app: kid.platform } : { ...form, name: '' })
+    setForm(kid ? formOf(kid) : { ...SAMPLE_FORM, app: form.app, name: '' }) // not the details of a brother or sister
     go('upload')
   }
   const remove = (id) => {
     const left = kids.filter((k) => k.id !== id)
     setKids(left)
     if (id === active?.id) setActiveId(left[0]?.id ?? null)
-    if (!left.length) go('guide')
+    if (!left.length) { setForm(SAMPLE_FORM); go('guide') }
   }
 
   // editing a child from the menu opens that child's settings (name, age, gender and prefs)
@@ -104,17 +105,27 @@ export default function App({ initial, persist = saveKids }) {
     go('report')
   }
 
-  if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
-  if (screen === 'settings' && active)
-    return <Settings key={active.id} kid={active} otherNames={kids.filter((k) => k.id !== active.id).map((k) => k.child.name)} onSave={saveSettings} onBack={() => go('report')} />
-  if (screen === 'upload')
-    return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} />
-  if (screen === 'loading')
-    return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
-  if (screen === 'report' && active)
-    return (
-      <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onEdit={edit} onRemove={remove}
-        onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} />
-    )
-  return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
+  // the logo leads to the guide, and leaves a screen like its own back button does; analysing a file has no way back, so there it is not a link
+  const toGuide = () => {
+    if (!['guide', 'upload', 'loading'].includes(screen)) setForm(formOf(active)) // there the parent may be in the middle of the form
+    go('guide')
+  }
+  const home = screen === 'loading' && !error ? null : { href: '#guide', label: 'FeedBack, למדריך', go: toGuide }
+
+  const view = () => {
+    if (screen === 'help') return <Help onBack={() => go(active ? 'report' : 'guide')} />
+    if (screen === 'settings' && active)
+      return <Settings key={active.id} kid={active} otherNames={kids.filter((k) => k.id !== active.id).map((k) => k.child.name)} onSave={saveSettings} onBack={() => go('report')} />
+    if (screen === 'upload')
+      return <Upload form={form} onForm={setForm} onFile={start} onSample={() => start(null)} onBack={() => go('guide')} onReport={kids.length ? () => go('report') : null} needsFile={needsFile(kids)} />
+    if (screen === 'loading')
+      return <Loading error={!!error} message={error instanceof ExportError ? error.message : ''} onRetry={() => go('upload')} />
+    if (screen === 'report' && active)
+      return (
+        <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onEdit={edit} onRemove={remove}
+          onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} />
+      )
+    return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
+  }
+  return <HomeContext.Provider value={home}>{view()}</HomeContext.Provider>
 }

@@ -14,11 +14,12 @@ const Field = ({ id, label, children }) => (
 )
 
 // Step 2 in order: A who the report is about, B the file, then one main button to analyse
-export default function Upload({ form, onForm, onFile, onSample, onBack, onReport }) {
+export default function Upload({ form, onForm, onFile, onSample, onBack, onReport, needsFile }) {
   const [over, setOver] = useState(false)
   const [file, setFile] = useState(null)
   // which app the file is from, found by reading it: { state: 'checking' | 'ok' | 'error', app, message }
   const [found, setFound] = useState(null)
+  const [asked, setAsked] = useState(false) // pressed the main button with no file, when one is needed
   const input = useRef(null)
   // take the chosen file away and go back to the empty drop zone
   const clear = () => { setFile(null); setFound(null); if (input.current) input.current.value = '' }
@@ -36,7 +37,7 @@ export default function Upload({ form, onForm, onFile, onSample, onBack, onRepor
     }
   }
   const bad = found?.state === 'error'
-  const analyse = () => (file ? !bad && found?.state === 'ok' && onFile(file, found.app) : onSample())
+  const analyse = () => (file ? !bad && found?.state === 'ok' && onFile(file, found.app) : needsFile ? setAsked(true) : onSample())
   return (
     <>
       <Header />
@@ -112,7 +113,8 @@ export default function Upload({ form, onForm, onFile, onSample, onBack, onRepor
             <Button variant="ghost" onClick={onBack} className="w-full sm:w-auto">חזרה למדריך →</Button>
             {onReport && <Button variant="ghost" onClick={onReport} className="w-full sm:w-auto">חזרה לדוח →</Button>}
           </div>
-          <p className="mt-2.5 text-sm text-sub">{!file ? 'עוד אין קובץ? ננתח קובץ לדוגמה.' : bad ? 'צריך לבחור קובץ אחר כדי להמשיך.' : 'מנתחים את הקובץ ומכינים את הדוח.'}</p>
+          {asked && !file && <p role="alert" className="mt-2.5 text-[15px] font-medium text-[#b91c1c]">קודם בוחרים את הקובץ שהורדתם, ואז אפשר להכין את הדוח.</p>}
+          <p className="mt-2.5 text-sm text-sub">{!file ? needsFile ? 'עוד אין קובץ? במדריך מוסבר איך מורידים אותו.' : 'עוד אין קובץ? ננתח קובץ לדוגמה.' : bad ? 'צריך לבחור קובץ אחר כדי להמשיך.' : 'מנתחים את הקובץ ומכינים את הדוח.'}</p>
         </main>
       </Page>
     </>
