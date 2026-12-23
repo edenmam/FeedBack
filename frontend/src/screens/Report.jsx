@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { Button, CardTitle, Header, Kicker, Lead, Page, Title } from '../components/ui'
 import Gauge from '../components/charts/Gauge'
 import Ring from '../components/charts/Ring'
@@ -15,9 +15,14 @@ import TopicRow from '../components/TopicRow'
 import { childAge } from '../lib/age'
 import RiskCard from '../components/RiskCard'
 import KidMenu from '../components/KidMenu'
+import ReminderDialog from '../components/ReminderDialog'
+import { AccountContext } from '../lib/account'
 import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, words } from '../lib/report'
 import { trendsOf } from '../lib/parsers'
 import { weeklyTip } from '../lib/weeklyTip'
+
+// the buttons at the top of the report: about as tall as the weekly / monthly switch next to them
+const SMALL = '!min-h-10 !gap-1 !border !px-2.5 !text-[14px] sm:!px-4'
 
 const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
 
@@ -78,6 +83,8 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const [opened, setOpened] = useState(null) // names of open topics; null = the default (first risky topic open)
   const wide = useWide()
   const [copied, setCopied] = useState(false)
+  const loggedIn = !!useContext(AccountContext) // the email reminder needs an account
+  const [reminder, setReminder] = useState(false) // the reminder window is open
   const topics = useMemo(() => colorTopics(r?.topics), [r])
   const sorted = useMemo(() => [...topics].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.percent - a.percent), [topics])
   const firstRisky = sorted.find((t) => t.level === 'red')?.name
@@ -173,25 +180,26 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         <Page wide>
           <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
             <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
-              <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              <Button variant="ghost" className={SMALL} onClick={share}>📤 שיתוף</Button>
+              <Button variant="ghost" className={SMALL} onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
+              {loggedIn && <Button variant="ghost" className={SMALL} aria-label="הזכירו לי: תזכורת שבועית במייל" aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 הזכירו לי</Button>}
             </div>
           </div>
+          {loggedIn && <ReminderDialog open={reminder} onClose={() => setReminder(false)} />}
           {copied && <p role="status" className="no-print mt-2 text-sm font-bold text-ind">הסיכום הועתק. אפשר להדביק בהודעה להורה השני.</p>}
           {period === 'month' && days < 28 && (
             <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
           )}
         </Page>
-        {/* real file: everything is built from it, on this device */}
-        {r.fromFile && (
+        {/* messages were sent to the AI check: say how it went. Nothing sent = no note. */}
+        {r.fromFile && r.ai && (
           <Page wide>
             <div role="note" className="mt-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-4 py-3 text-[15px] text-[#7c4a03]">
               <span aria-hidden="true">ℹ️</span>
               <span>{r.ai === 'read' ? 'הדוח נבנה מהקובץ שהעליתם, וההודעות נבדקו גם בעזרת AI, בלי שמות השולחים.'
                 : r.ai === 'part' ? 'הדוח נבנה מהקובץ שהעליתם. רק חלק מההודעות נבדקו גם בעזרת AI, בלי שמות השולחים.'
-                : r.ai === 'sent' ? 'הדוח נבנה מהקובץ שהעליתם. בדיקת ההודעות בעזרת AI לא הייתה זמינה הפעם.'
-                  : 'כל הדוח נבנה מהקובץ שהעליתם, כאן בטלפון.'} הנושאים בטיקטוק ובאינסטגרם מחושבים מהחיפושים, כי אין בקובץ כותרות של סרטונים.</span>
+                  : 'הדוח נבנה מהקובץ שהעליתם. בדיקת ההודעות בעזרת AI לא הייתה זמינה הפעם.'}</span>
             </div>
           </Page>
         )}
