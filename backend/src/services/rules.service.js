@@ -2,7 +2,8 @@
 // Reads beforeAI (utils/beforeAI.js): its entries, out of their groups, with the warnings about each one.
 // ---------- Rules: the AI can miss things, so the server makes sure of the basics ----------
 
-const { entriesOf } = require("../utils/beforeAI");
+const { entriesOf, readableOf } = require("../utils/beforeAI");
+const { normalizeTopics, breakdownOf, levelOf } = require("../utils/topics");
 
 const LEVELS = ["green", "yellow", "red"];
 const higher = (a, b) => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
@@ -23,7 +24,7 @@ const RISK_TOPICS = {
     ],
   },
   bullying: {
-    match: /פוגע|בריונ|חרם|השפל|bully/i,
+    match: /פוגע|בריונ|העלב|חרם|השפל|bully/i,
     msgTitle: "הודעה פוגענית",
     name: "בריונות וחרם",
     title: "הודעה פוגענית",
@@ -99,6 +100,17 @@ const RISK_TOPICS = {
       '"אין באמת רובקס בחינם. אם מישהו מציע, תראה לי לפני שאתה לוחץ."',
     ],
   },
+  alcohol: {
+    match: /אלכוהול|השתכר|שיכור|שתיי?ה|לשתות|וודקה|בירה|alcohol|drunk|vodka|beer/i,
+    msgTitle: "הודעה על שתיית אלכוהול",
+    name: "אלכוהול ושתייה",
+    title: "חיפושים על אלכוהול",
+    why: "אלכוהול מסוכן לילדים, וגם תוכנית שנכתבת בצחוק היא סיבה לשיחה.",
+    suggestion: [
+      '"ראיתי שדיברתם על לשתות. מה התכנון? את לא בצרות, אני רוצה להבין."',
+      '"ראיתי שדיברתם על לשתות. מה התכנון? אתה לא בצרות, אני רוצה להבין."',
+    ],
+  },
   drugs: {
     match: /סמים|אלכוהול|וייפ|vape|weed|vodka/i,
     msgTitle: "הודעה על סמים, אלכוהול או וייפ",
@@ -125,6 +137,19 @@ const RISK_TOPICS = {
 // For children under 13 these topics are red, even where the word list says yellow
 const RED_FOR_YOUNG = ["diet", "challenge"];
 
+// The AI's search levels, only for searches that are in the export, each once, with its real count
+function realSearches(list, searches) {
+  const same = (s) => s.replace(/\s+/g, " ").trim();
+  const real = new Map();
+  for (const { text } of searches) real.set(same(text), { text, count: (real.get(same(text))?.count ?? 0) + 1 });
+  const out = new Map();
+  for (const s of Array.isArray(list) ? list : []) {
+    const found = typeof s?.text === "string" && real.get(same(s.text));
+    if (found) out.set(found.text, { ...found, level: higher(levelOf(s.level), out.get(found.text)?.level ?? "green") });
+  }
+  return [...out.values()];
+}
+
 // report: the AI's answer. input: the beforeAI that was sent, names already replaced (child1 = the child).
 function applyRules(report, input) {
   const age = input.child?.age;
@@ -143,21 +168,27 @@ function applyRules(report, input) {
   report.alerts = (Array.isArray(report.alerts) ? report.alerts : []).filter(
     (a) => a && typeof a === "object",
   );
-  report.searches = Array.isArray(report.searches) ? report.searches : [];
-  report.topics = Array.isArray(report.topics) ? report.topics : [];
+  report.searches = realSearches(report.searches, entries.searches);
   report.alerts.forEach((a) => {
     a.level = asLevel(a.level);
     if (a.from === "child1") a.from = null; // null = the child wrote it (contract 2)
   });
 
-  // 1. Every message with a risky word gets an alert (one per sender)
+  // The topics of the risky words in one message
+  const topicsOf = (quote, from) => entries.messages.filter((m) => m.text === quote && (!from || m.from === from)).flatMap((m) => m.riskWords.map((w) => w.topic));
+
+  // 1. Every message with a risky word gets an alert. An alert about the same sender is enough only when it is about the
+  // same matter, or when the word is not a red one: a plan to get drunk must not hide behind an insult by the same friend.
   for (const m of risky(entries.messages)) {
     const level = topLevel(m.riskWords);
     const sender = m.fromChild ? null : m.from;
     const have = report.alerts.find(
       (a) =>
         a.type === "message" &&
-        (a.quote === m.text || (sender && a.from === sender)),
+        (a.quote === m.text ||
+          (sender && a.from === sender &&
+            (level !== "red" ||
+              m.riskWords.some((w) => RISK_TOPICS[w.topic].match.test(`${a.title} ${a.quote || ""}`) || topicsOf(a.quote, sender).includes(w.topic))))),
     );
     if (have) {
       have.level = higher(have.level, level);
@@ -184,7 +215,7 @@ function applyRules(report, input) {
     const level = topLevel(s.riskWords);
     const row = report.searches.find((r) => r.text === s.text);
     if (row) row.level = higher(asLevel(row.level), level);
-    else report.searches.push({ text: s.text, count: 1, level });
+    else report.searches.push({ text: s.text, count: entries.searches.filter((e) => e.text === s.text).length, level });
   }
   // the AI also uses type "search" for a video title, and that is not an alert about the searches
   const searched = new Set(entries.searches.map((s) => s.text));
@@ -230,15 +261,23 @@ function applyRules(report, input) {
   // 3. Night viewing and the screen-time limit come from numbers, which the app has and the AI does not
   report.alerts = report.alerts.filter((a) => a.type !== "night" && a.type !== "limit");
 
-  // 4. One alert per sender: keep the most urgent one
-  const seen = new Set();
+  // 4. One alert per sender: keep the most urgent one, and up to two more red ones, each about another message and matter
+  const seen = new Map(); // sender -> { alerts, quotes, topics }
   report.alerts.sort(
     (a, b) => LEVELS.indexOf(b.level) - LEVELS.indexOf(a.level),
   );
   report.alerts = report.alerts.filter((a) => {
     if (a.type !== "message" || !a.from) return true;
-    if (seen.has(a.from)) return false;
-    seen.add(a.from);
+    const topics = topicsOf(a.quote, a.from);
+    const have = seen.get(a.from);
+    if (!have) {
+      seen.set(a.from, { alerts: 1, quotes: [a.quote], topics });
+      return true;
+    }
+    if (a.level !== "red" || !a.quote || have.alerts === 3 || have.quotes.includes(a.quote) || topics.some((t) => have.topics.includes(t))) return false;
+    have.alerts++;
+    have.quotes.push(a.quote);
+    have.topics.push(...topics);
     return true;
   });
 
@@ -258,43 +297,34 @@ function applyRules(report, input) {
     ];
   }
 
-  // 6. Topic percents add up to 100; a red search topic missing from the topics is added
-  for (const [topic, list] of Object.entries(byTopic)) {
-    const level = list
-      .map((s) => topLevel(s.riskWords))
-      .reduce(higher, "green");
-    const t = RISK_TOPICS[topic];
-    const row = report.topics.find((x) => x.name === t.name);
-    if (row) row.level = higher(asLevel(row.level), level);
-    else if (level === "red")
-      report.topics.push({
-        name: t.name,
-        percent: 0,
-        level,
-        why: t.why,
-        examples: [...new Set(list.map((s) => s.text))].slice(0, 3),
-        todo: null,
-      });
-  }
-  report.topics.forEach((t) => {
-    t.level = asLevel(t.level);
-    t.percent = Math.max(0, Number(t.percent) || 0);
+  // 6. The topics: levels, percents that add up to 100, and the red content the AI left out (utils/topics.js)
+  const content = readableOf(entries);
+  // for a topic the rules make themselves: its name, why, and an opening line for the parent
+  const own = (topic) => {
+    const t = Object.hasOwn(RISK_TOPICS, topic) ? RISK_TOPICS[topic] : null;
+    return t && { name: t.name, why: t.why, todo: `לבחור רגע רגוע, רק שניכם, ולהתחיל בהקשבה. אפשר לפתוח כך: ${t.suggestion[girl ? 0 : 1]}` };
+  };
+  const warned = (list) => list.flatMap((e) => e.riskWords.map((w) => ({ ...own(w.topic), item: e, word: w.word, text: e.text, level: ruleLevel(w), message: e.kind === "messages" })));
+  const redContent = {};
+  for (const e of risky(content.filter((e) => e.kind !== "comments")))
+    if (topLevel(e.riskWords) === "red") (redContent[e.riskWords[0].topic] ||= []).push(e);
+  // searches and titles as they are; messages are private, so only how many
+  const examplesOf = (list) => {
+    const n = list.filter((e) => e.kind === "messages").length;
+    return [...(n ? [n === 1 ? "הודעה אחת בצ׳אט" : `${n} הודעות בצ׳אט`] : []), ...new Set(list.filter((e) => e.kind !== "messages").map((e) => e.text))];
+  };
+  report.topics = normalizeTopics(report.topics, {
+    items: content.length,
+    warnings: warned(content).filter((w) => !w.message || w.level === "red"),
+    missing: Object.entries(redContent).map(([topic, list]) => ({
+      ...own(topic), match: RISK_TOPICS[topic].match,
+      examples: examplesOf(list), count: list.length, warnings: warned(list),
+    })),
   });
-  report.topics
-    .filter((t) => t.percent === 0)
-    .forEach((t) => {
-      t.percent = 5;
-    }); // shown as a thin slice
-  const sum = report.topics.reduce((a, t) => a + t.percent, 0);
-  if (report.topics.length && sum !== 100) {
-    report.topics.forEach((t) => {
-      t.percent = Math.round((t.percent / sum) * 100);
-    });
-    const biggest = report.topics.reduce((a, b) =>
-      b.percent > a.percent ? b : a,
-    );
-    biggest.percent += 100 - report.topics.reduce((a, t) => a + t.percent, 0);
-  }
+  report.contentBreakdown = breakdownOf(report.topics);
+  // What the topics are about, for an honest note next to them. items: how many texts there were to read, messages too.
+  // readableOnly: some of what the child watched has no title in the export (TikTok, Instagram), so it is in no topic.
+  report.basis = { items: content.length, readableOnly: input.platform !== "youtube" };
 
   // 7. The score fits the number of red alerts
   const reds = report.alerts.filter((a) => a.level === "red").length;

@@ -67,7 +67,8 @@ test.before(async () => {
       let sent = "";
       req.on("data", (c) => (sent += c));
       return req.on("end", () => {
-        sentToAI.push(JSON.parse(JSON.parse(sent).messages[1].content));
+        const { content } = JSON.parse(sent).messages[1];
+        sentToAI.push(JSON.parse(content.slice(content.indexOf("{")))); // after the lines about the child and the content
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ summary: "child1, child2", safetyScore: 90, topics: [], searches: [], alerts: [], areas: {} }) } }] }));
       });

@@ -1,8 +1,8 @@
 // One call to an OpenAI-compatible chat API that must answer with a JSON object.
 const config = require("../config");
 
-// Returns the answer as an object. Throws on an HTTP error, a timeout (60 s) or an answer that is not JSON.
-async function chatJson({ system, user }) {
+// Returns the answer as an object. Throws on an HTTP error, a timeout or an answer that is not JSON.
+async function chatJson({ system, user, timeout = 60000 }) {
   const r = await fetch(`${config.openai.baseUrl}/chat/completions`, {
     method: "POST",
     headers: {
@@ -18,7 +18,7 @@ async function chatJson({ system, user }) {
         { role: "user", content: user },
       ],
     }),
-    signal: AbortSignal.timeout(60000),
+    signal: AbortSignal.timeout(timeout),
   });
   if (!r.ok) throw new Error(`OpenAI ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const data = await r.json();

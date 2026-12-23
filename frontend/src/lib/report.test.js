@@ -11,3 +11,7 @@ test('"אחר" is shown in yellow, and the other topics keep their level', () =>
 test('a dangerous topic stays red, whatever its name', () => {
   assert.equal(colorTopics([{ name: 'אחר', percent: 100, level: 'red' }])[0].level, 'red')
 })
+
+test('a topic from the AI keeps its own level, so the donut and the bar agree', () => {
+  assert.equal(colorTopics([{ name: 'אחר', percent: 100, level: 'green' }], true)[0].level, 'green')
+})

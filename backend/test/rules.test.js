@@ -124,7 +124,7 @@ test("a broken AI answer does not crash the rules", () => {
   assert.ok(Array.isArray(r.alerts));
   assert.ok(r.alerts.every((a) => ["green", "yellow", "red"].includes(a.level)));
   assert.equal(typeof r.safetyScore, "number");
-  assert.equal(r.topics.reduce((a, t) => a + t.percent, 0), 100);
+  assert.deepEqual([r.topics, r.contentBreakdown], [[], { green: 0, yellow: 0, red: 0 }]); // no topics from the AI: none are made up
 });
 
 test("YouTube, Instagram and TikTok: risky searches and messages inside groups are found, whatever is missing", () => {
@@ -160,4 +160,54 @@ test("a message the child wrote is an alert with from: null", () => {
   const own = { chat: "chat1", from: "child1", fromChild: true, text: "אני רוצה למות" };
   const r = applyRules({ ...aiAnswer(), alerts: [] }, input({ ...empty, "Direct Messages": [own], riskWarnings: [word("Direct Messages", own.text, "למות", "selfharm", "red", { chat: "chat1", from: "child1" })] }));
   assert.deepEqual(r.alerts.map((a) => [a.type, a.from, a.level]), [["message", null, "red"]]);
+});
+
+test("searches: only real ones, once, with the count from the export and a level that is never lowered", () => {
+  const search = (text, n) => ({ count: n, items: Array.from({ length: n }, () => ({ text })) });
+  const r = applyRules({ ...aiAnswer(), searches: [
+    { text: "סליים", count: 99, level: "purple" }, { text: "סליים", count: 1, level: "red" }, { text: "לא היה", count: 3, level: "red" }, { text: "דיאטה", count: 1, level: "green" }, null,
+  ] }, input({ ...empty, Activity: { SearchList: [search("סליים", 4), search("דיאטה", 2)] }, riskWarnings: [word("Activity.SearchList", "דיאטה", "דיאטה", "diet", "yellow")] }));
+  assert.deepEqual(r.searches, [{ text: "סליים", count: 4, level: "red" }, { text: "דיאטה", count: 2, level: "red" }]);
+});
+
+test("a risky title leaves the green topic it was put in, alone, and basis says what the topics cover", () => {
+  const topics = [{ name: "סליים ויצירה", percent: 80, level: "green", why: "", examples: ["how to make a vape at home (×2)"], todo: null }, { name: "מוזיקה", percent: 20, level: "green", why: "", examples: [], todo: null }];
+  const r = applyRules({ ...aiAnswer(), topics }, {
+    platform: "youtube", child: { age: 9, gender: "f" }, searchHistory: [],
+    watchHistory: [{ count: 2, items: [{ title: "how to make a vape at home" }, { title: "how to make slime at home" }] }],
+    riskWarnings: [word("watchHistory", "how to make a vape at home", "vape", "drugs", "yellow")],
+  });
+  assert.deepEqual(r.topics.map((t) => [t.name, t.level, t.percent]), [["סמים, אלכוהול ווייפ", "yellow", 50], ["סליים ויצירה", "green", 30], ["מוזיקה", "green", 20]]);
+  assert.deepEqual(r.contentBreakdown, { green: 50, yellow: 50, red: 0 });
+  assert.deepEqual(r.basis, { items: 2, readableOnly: false });
+  assert.equal(applyRules(aiAnswer(), input()).basis.readableOnly, true); // TikTok
+});
+
+test("every topic of the word list is known here, so its warnings are not ignored", () => {
+  const { RISK_WORDS } = require("../../parsers/riskWords.js");
+  for (const topic of new Set(RISK_WORDS.map((w) => w.topic))) {
+    const dm = { chat: "c", from: "user1", fromChild: false, text: "x" };
+    const r = applyRules({ ...aiAnswer(), alerts: [] }, input({ ...empty, "Direct Messages": [dm], riskWarnings: [word("Direct Messages", "x", "x", topic, "red", { chat: "c", from: "user1" })] }));
+    assert.deepEqual(r.alerts.map((a) => [a.level, a.from]), [["red", "user1"]], topic);
+  }
+});
+
+test("a second red matter by the same sender keeps its own alert; a repeat of the first does not", () => {
+  const dm = (text) => ({ chat: "c", from: "user1", fromChild: false, text });
+  const alert = (level, quote) => ({ level, type: "message", title: "כותרת", detail: "", quote, highlight: [], from: "user1", suggestion: "" });
+  const run = (alerts, riskWarnings = []) => applyRules({ ...aiAnswer(), alerts }, input({ ...empty, "Direct Messages": ["את מכוערת", "נלך להשתכר ברביעי", "ג"].map(dm), riskWarnings })).alerts.map((a) => a.quote);
+  assert.deepEqual(run([alert("red", "את מכוערת"), alert("red", "נלך להשתכר ברביעי"), alert("yellow", "ג"), alert("red", "את מכוערת")]), ["את מכוערת", "נלך להשתכר ברביעי"]);
+  // the AI wrote only about the insult: the word list adds the other one
+  const drunk = word("Direct Messages", "נלך להשתכר ברביעי", "להשתכר", "alcohol", "red", { chat: "c", from: "user1" });
+  assert.deepEqual(run([alert("red", "את מכוערת")], [drunk]).sort(), ["את מכוערת", "נלך להשתכר ברביעי"].sort());
+});
+
+test("a red message the topics left out gets its own red topic, without its text", () => {
+  const text = "נלך להשתכר ברביעי";
+  const dm = (t) => ({ chat: "c", from: "user1", fromChild: false, text: t });
+  const run = (topics) => applyRules({ ...aiAnswer(), alerts: [], topics }, input({ ...empty, "Direct Messages": [text, "א", "ב", "ג"].map(dm), riskWarnings: [word("Direct Messages", text, "להשתכר", "alcohol", "red", { chat: "c", from: "user1" })] })).topics.map((t) => [t.name, t.level, t.percent, ...t.examples]);
+  const school = { name: "בית ספר", percent: 100, level: "green", why: "", examples: [], todo: null };
+  assert.deepEqual(run([school]), [["אלכוהול ושתייה", "red", 25, "הודעה אחת בצ׳אט"], ["בית ספר", "green", 75]]);
+  const own = { ...school, name: "בילויים לגיל גדול יותר", percent: 25, level: "red", examples: ["התכתבות על תכנון שתייה"] };
+  assert.equal(run([{ ...school, percent: 75 }, own]).length, 2); // the AI already has one
 });

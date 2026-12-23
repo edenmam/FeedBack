@@ -85,10 +85,10 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const [copied, setCopied] = useState(false)
   const loggedIn = !!useContext(AccountContext) // the email reminder needs an account
   const [reminder, setReminder] = useState(false) // the reminder window is open
-  const topics = useMemo(() => colorTopics(r?.topics), [r])
+  const topics = useMemo(() => colorTopics(r?.topics, !!r?.contentBreakdown), [r])
   const sorted = useMemo(() => [...topics].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || b.percent - a.percent), [topics])
   const firstRisky = sorted.find((t) => t.level === 'red')?.name
-  const split = useMemo(() => levelSplit(topics), [topics])
+  const split = useMemo(() => r?.contentBreakdown ?? levelSplit(topics), [r, topics]) // the server's exact shares; older reports have none
   // Clicking a slice or a legend line opens that topic and closes every other one.
   // Stable function, so the donut card never re-renders when it is clicked.
   const pickTopic = useCallback((i) => {
@@ -120,14 +120,21 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
   const goal = limit ? (limit * days) / 60 : null
   const suspicious = (r.alerts || []).filter((a) => a.type === 'message' && a.level === 'red').length
   const [sw, sc] = scoreWord(r.safetyScore ?? 0)
+  const readable = topics.length > 0 && r.basis?.readableOnly // the videos have no titles in this export, so no topic holds them
+  // why there are no topics, when there are none
+  const noTopics = r.ai === 'read' && r.basis?.items ? 'ה-AI קרא את התוכן, אבל לא החזיר חלוקה לנושאים הפעם. אפשר להעלות את הקובץ שוב.'
+    : r.ai === 'read' ? 'בקובץ לא נמצא מספיק תוכן קריא לחלוקה לנושאים.'
+    : r.ai === 'sent' ? 'בדיקת ה-AI לא הייתה זמינה הפעם, ולכן אין חלוקה לנושאים.'
+      : r.fromFile && r.ai === null ? 'בקובץ הזה אין כותרות או טקסט שאפשר לחלק לנושאים.'
+        : 'הסרטונים לא מחולקים כרגע לנושאים.'
   const maxPct = Math.max(1, ...topics.map((t) => t.percent))
   const risks = [...(r.alerts || [])].filter((a) => a.level !== 'green')
-    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]).slice(0, 4) // the analysis sends up to 4
+    .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])// the analysis sends up to 4, or more when they are red
 
   const stats = [
     { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : P.inThe, share: goal ? hours / goal : hours / (2 * days), color: goal && hours > goal ? '#ef4444' : '#6366f1' },
     topics.length
-      ? { v: `${split.green + split.yellow}%`, k: 'תוכן תקין', sub: 'טוב + לשים לב', share: (split.green + split.yellow) / 100, color: '#10b981' }
+      ? { v: `${split.green}%`, k: 'תוכן תקין', sub: `מסומן ירוק${readable ? ', מהתכנים הקריאים' : ''}`, share: split.green / 100, color: '#10b981' }
       : { v: '–', k: 'תוכן תקין', sub: 'אין כרגע חלוקה לנושאים', share: 0, color: '#10b981' },
     { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#6366f1' },
     { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
@@ -229,9 +236,13 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             </div>
             {/* the AI's own words, apart from the summary and the numbers above, which are counted from the file */}
             {r.aiSummary && (
-              <div className="card lg:col-span-12">
-                <CardTitle title="✨ סיכום ה-AI" sub="נכתב על ידי AI ועלול לטעות. זמני הצפייה והאחוזים בדוח נספרו מהקובץ עצמו, בלי AI." />
-                <p className="text-[15px] text-slate-700">{r.aiSummary}</p>
+              <div className="card border-s-[6px] border-s-ind bg-ind-soft !p-5 sm:!p-7 lg:col-span-12">
+                <div className="flex items-center gap-3">
+                  <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-ind text-[22px] shadow-sm">✨</span>
+                  <h3 className="text-[22px] font-black leading-tight sm:text-[24px]">סיכום ה-AI</h3>
+                </div>
+                <p className="mt-3.5 text-[19px] font-medium leading-relaxed text-ink sm:text-[21px]">{r.aiSummary}</p>
+                <p className="mt-3 text-[13px] text-slate-600">נכתב על ידי AI ועלול לטעות. {topics.length ? 'גם החלוקה לנושאים היא הערכה של ה-AI. ' : ''}זמני הצפייה נספרו מהקובץ עצמו, בלי AI.</p>
               </div>
             )}
             {/* this period vs. the one before; reports saved before this feature have no `compare` at all: show nothing */}
@@ -241,9 +252,10 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
 
         {/* 2. content: the main part */}
         <Section kicker={`התוכן שנצפה ${P.this}`} title={`במה ${w.name} ${w.watched} ${P.this}`} as="h1"
-          lead={noVideos ? 'בקובץ הזה אין צפיות בסרטונים, ולכן אין כאן נושאים לפי רמזור.'
-            : `${st.videos.toLocaleString('en-US')} סרטונים${topics.length ? ', לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך' : ` ${P.this}`}.`}>
-          {noVideos ? (
+          lead={noVideos && !topics.length ? 'בקובץ הזה אין צפיות בסרטונים, ולכן אין כאן נושאים לפי רמזור.'
+            : readable || (noVideos && topics.length) ? 'התכנים הקריאים בקובץ, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.'
+              : `${st.videos.toLocaleString('en-US')} סרטונים${topics.length ? ', לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך' : ` ${P.this}`}.`}>
+          {noVideos && !topics.length ? (
             <div className="card">
               <EmptyState size="lg" title={`לא מצאנו צפיות ${P.this}`} action="להעלות קובץ חדש" onAction={onNew}>
                 אולי הקובץ ירד בלי היסטוריית הצפייה, או שבימים האלה לא היו צפיות.
@@ -253,15 +265,15 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
           ) : (
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="card lg:col-span-7">
-              <CardTitle title="חלוקה לפי נושאים" sub={topics.length ? 'טבעת פנימית: נושא · טבעת חיצונית: רמזור' : ''} />
+              <CardTitle title="חלוקה לפי נושאים" sub={topics.length ? `טבעת פנימית: נושא · טבעת חיצונית: רמזור${readable ? ' · מבוסס על התכנים הקריאים שנותחו, בלי סרטונים שאין להם כותרת בקובץ' : ''}` : ''} />
               {!topics.length ? (
                 <EmptyState title="אין כרגע חלוקה לנושאים">
-                  {searches.length ? 'הסרטונים והחיפושים לא מחולקים כרגע לנושאים. את החיפושים עצמם אפשר לראות בכרטיס החיפושים.'
-                    : `הסרטונים לא מחולקים כרגע לנושאים. חיפושים לא היו ${P.this}.`}
+                  {noTopics}{searches.length ? ' את החיפושים עצמם אפשר לראות בכרטיס החיפושים.' : ''}
                 </EmptyState>
               ) : (<>
               <div className="grid items-center gap-5 sm:grid-cols-2">
-                <TopicDonut topics={topics} videos={st.videos} onPick={pickTopic} />
+                <TopicDonut topics={topics} onPick={pickTopic}
+                  {...(readable || noVideos ? { total: r.basis?.items, unit: 'תכנים קריאים' } : { total: st.videos, unit: 'סרטונים' })} />
                 <ul className="grid gap-2.5 text-[15px]">
                   {topics.map((t, i) => (
                     <li key={t.name}>
@@ -292,7 +304,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         {/* 3. risk */}
         <Section kicker="מסוכנות" title={`מה כדאי לבדוק ${P.this}`} lead="הדברים שמצאנו, מהדחוף ביותר.">
           {risks.length ? (
-            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a) => <RiskCard key={a.title} alert={a} />)}</div>
+            <div className="grid gap-3.5 lg:grid-cols-2">{risks.map((a) => <RiskCard key={`${a.title}|${a.quote}`} alert={a} />)}</div>
           ) : <p className="text-sub">לא נמצא משהו מדאיג {P.this}.</p>}
           <div className="card mt-4">
             <CardTitle title="מד סיכון לפי תחום" sub="מירוק (בטוח) לאדום (כדאי לדבר)" />

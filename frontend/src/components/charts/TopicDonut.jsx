@@ -17,7 +17,8 @@ const label = ({ cx, cy, midAngle, innerRadius, outerRadius, payload }) => {
 
 // Donut: topics on the inner ring, the traffic-light level of each topic on the outer ring.
 // Memoised and not animated after load, so clicking a slice never redraws or flickers the chart.
-function TopicDonut({ topics, videos, onPick }) {
+// total, unit: what the shares are of, in the middle
+function TopicDonut({ topics, total, unit, onPick }) {
   return (
     <div className="relative mx-auto aspect-square w-full max-w-[300px]">
       <ResponsiveContainer width="100%" height="100%">
@@ -35,8 +36,8 @@ function TopicDonut({ topics, videos, onPick }) {
       </ResponsiveContainer>
       <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="text-[34px] font-black leading-none">{videos?.toLocaleString('en-US')}</div>
-          <div className="text-sm text-sub">סרטונים</div>
+          <div className="text-[34px] font-black leading-none">{total?.toLocaleString('en-US')}</div>
+          <div className="text-sm text-sub">{unit}</div>
         </div>
       </div>
     </div>

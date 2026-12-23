@@ -18,8 +18,8 @@ const EXPECTED = {
   CONTENT_CATEGORIES: [6106, "e2c0245f15d08e9b741ddab060ce55e4bc22e0689d166fba1773a129b52bb24a"],
   CONTEXT_ANALYSIS: [2217, "a22e36c0103285c64e41bfba1f74a36f3a427b19fd718fe42cd78bbd6ef61b42"],
   REPORT: [4404, "e773595cc097f6e0653154107544c842eaf62ef658c70a5db40a34ea06ad3ac3"],
-  INTRO: [5549, "6733e003bc74e6bece460dc9dfcb5ce6914335b2017e6b8283e3246a51ad74e4"],
-  SYSTEM_PROMPT: [20648, "bf408028caee1a01c03342321c328b90e9e36802d10e322da89084e309751b92"],
+  INTRO: [12878, "5675e0aa4ff60fc6cdf86dd8dd4b9228014dbbd545a7680a376442c8cc8e383d"],
+  SYSTEM_PROMPT: [27977, "819634ef8f614b92013e3c7cdd9f1c8d2942b8e900147c1d7ca6d01370ca3489"],
 };
 
 const OLD_PROMPT = [15097, "2ac80bf8b65d77bd342a6127f3c6a9073e76e80568fc2ae28af2d273a1b832d3"];
@@ -54,4 +54,10 @@ test("the intro names every key that buildBeforeAI makes", () => {
 test("no Windows line endings, whatever the checkout does", () => {
   // template literals turn CRLF into LF, so a Windows checkout sends the same bytes as a Linux one
   assert.equal(prompts.SYSTEM_PROMPT.includes("\r"), false);
+});
+
+test("the age rule comes first, before the input is described", () => {
+  const { INTRO } = prompts;
+  assert.ok(INTRO.indexOf("MOST IMPORTANT") > 0 && INTRO.indexOf("MOST IMPORTANT") < INTRO.indexOf("2. The input"));
+  for (const part of ["child.age", "להשתכר", "fromChild: true", "Do NOT rely only on riskWarnings", "every single message"]) assert.ok(INTRO.includes(part), part);
 });

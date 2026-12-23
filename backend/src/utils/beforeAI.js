@@ -6,7 +6,7 @@ const SECTIONS = {
   youtube: { watchHistory: "titles", searchHistory: "searches" },
   instagram: { watched: "titles", searches: "searches", likes: "likes", comments: "comments", messages: "messages" },
   tiktok: {
-    "Activity.VideoList": "titles", "Activity.SearchList": "searches", "Activity.ItemFavoriteList": "likes",
+    "Activity.VideoList": "titles", "Activity.SearchList": "searches", "Activity.ItemFavoriteList": "titles",
     Comment: "comments", "Direct Messages": "messages",
   },
 };
@@ -71,4 +71,10 @@ function entriesOf(beforeAI) {
   return out;
 }
 
-module.exports = { problemWith, knownSections, entriesOf, isObject };
+// What the topics are made of: every message, search, comment and title with a letter or a digit in it, each with its kind.
+// A video or a like without a title (Instagram's hold only an account name) is not an entry of entriesOf, so it is not here.
+function readableOf(entries) {
+  return Object.entries(entries).flatMap(([kind, list]) => list.filter((e) => /[\p{L}\p{N}]/u.test(e.text)).map((e) => ({ ...e, kind })));
+}
+
+module.exports = { problemWith, knownSections, entriesOf, readableOf, isObject };

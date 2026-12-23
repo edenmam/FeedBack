@@ -2,12 +2,12 @@
 // A real export is read in the browser with the team's parsers (contract 1), and parsers/analyze.js builds the rest
 // (score, topics, alerts, risk areas, search levels) with word lists and rules, without AI.
 // For an uploaded file, the AI server (POST /api/analyze) also reads the whole period (beforeAI), hides the names before
-// OpenAI, and its alerts join the rules' (lib/aiAlerts.js, #7). Its short summary is kept apart, as aiSummary. Without a working AI the report is the local analysis.
+// OpenAI, and its alerts join the rules' (lib/aiAlerts.js, #7). The topics are the AI's too, and its short summary is kept apart, as aiSummary. Without a working AI the report is the local analysis.
 import mockReport from '../mocks/report.json'
 import mockMonth from '../mocks/report-month.json' // monthly fixture, made by sample-data/make-month-sample.js
 import sampleWeek from '../../../docs/parsed-example.json' // the sample week, parsed (שירה, 9)
 import exampleAnswer from '../../../docs/report-example.json' // what the server answers in mock mode
-import { buildRequest, mergeAlerts, readAnswer } from '../lib/aiAlerts'
+import { buildRequest, mergeAlerts, mergeSearches, readAnswer } from '../lib/aiAlerts'
 import { readExport } from '../lib/readExport'
 import { supabase } from '../lib/supabase'
 import { analyzeWeek, buildBeforeAI, comparePeriods, compareReports, periodBefore, safetyOf } from '../lib/parsers'
@@ -58,17 +58,19 @@ async function post(body) {
   return answer
 }
 
-// The AI's alerts for one parsed export -> { ai, alerts, summary }. ai (kept in the report, for its note): null = nothing was sent,
+const NOTHING = { alerts: [], summary: null, topics: [], contentBreakdown: null, basis: null, searches: [] }
+
+// What the AI says about one parsed export -> { ai, ...readAnswer }. ai (kept in the report, for its note): null = nothing was sent,
 // 'sent' = sent but no AI answer (server off, no key, no credits, an error), 'read' = the AI read it.
 async function askAI(parsed, about) {
   const beforeAI = buildBeforeAI(parsed) // only for the server: the messages do not belong in the saved report
   const request = buildRequest(beforeAI, about)
-  if (!request) return { ai: null, alerts: [], summary: null }
+  if (!request) return { ai: null, ...NOTHING }
   try {
     return { ai: 'read', ...readAnswer(await askServer(request), beforeAI) }
   } catch (e) {
     console.warn('AI analysis skipped:', e.message)
-    return { ai: 'sent', alerts: [], summary: null }
+    return { ai: 'sent', ...NOTHING }
   }
 }
 
@@ -128,7 +130,8 @@ export async function analyzeExport({ file, child, platform, period = 'week', fa
   // keep the loading steps readable the first time; switching week/month later is quick
   const days = PERIOD_DAYS[period]
   const [parsed, wide] = await Promise.all([readExport(file, child, days), readExport(file, child, days * 2), wait(fast ? 250 : 2400)])
-  const { ai, alerts, summary } = await askAI(parsed, { period, kidId, childName: child?.name || null })
-  const report = fromParsed(parsed, child, period, alerts)
+  const { ai, alerts, summary, topics, contentBreakdown, basis, searches } = await askAI(parsed, { period, kidId, childName: child?.name || null })
+  const local = fromParsed(parsed, child, period, alerts)
+  const report = { ...local, topics, contentBreakdown, basis, searches: mergeSearches(local.searches, searches) }
   return { ...report, ai, aiSummary: summary, compare: compareReports(report, saved, days, compareOf(wide, report, days)), fromFile: true } // the report says it was built from the parent's file
 }

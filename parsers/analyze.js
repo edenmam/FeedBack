@@ -56,6 +56,7 @@ const SEARCH_ALERTS = {
   scam: { title: "חיפוש של מטבעות משחק בחינם", short: "חיפוש של מטבעות בחינם", why: "אתרים שמבטיחים רובקס או ויבאקס בחינם הם בדרך כלל עוקץ שגונב את החשבון.", say: g => `"ראיתי שחיפשת מטבעות בחינם. ${g.lets} נבדוק יחד איך מזהים אתר שמנסה לגנוב חשבון."` },
   selfharm: { title: "חיפוש שמעיד על מצוקה", short: "חיפוש שמעיד על מצוקה", why: "חיפוש על פגיעה עצמית הוא סימן שכדאי לדבר עכשיו. אפשר להתייעץ עם ער״ן (1201) או מוקד 105.", say: g => `"אני פה בשבילך. איך ${g.you} ${g.feel} בזמן האחרון?"` },
   sexual: { title: "חיפוש של תוכן מיני", short: "חיפוש של תוכן מיני", why: "תוכן מיני בגיל צעיר יכול להבהיל ולבלבל, ולפעמים מגיע ממישהו שמנסה להתקרב.", say: g => `"ראיתי משהו בחיפושים שרציתי לשאול עליו. ${g.lets} נדבר, ${g.you} לא בצרות."` },
+  alcohol: { title: "חיפוש על אלכוהול", short: "חיפוש על אלכוהול", why: "אלכוהול מסוכן לילדים. סקרנות היא טבעית, וזה הזמן לשיחה פתוחה.", say: g => `"ראיתי שחיפשת על אלכוהול. מה שמעת על זה?"` },
   drugs: { title: "חיפוש על סמים, אלכוהול או וייפ", short: "חיפוש על וייפ או סמים", why: "סקרנות היא טבעית, אבל זה הזמן לשיחה פתוחה לפני שמישהו אחר מציע.", say: g => `"ראיתי שחיפשת על וייפ. מה שמעת על זה?"` },
   scary: { title: "חיפוש של תוכן מפחיד", short: "תוכן מפחיד", why: "תוכן אימה יכול לגרום לסיוטים ולקשיי שינה אצל ילדים.", say: g => `"ראיתי שחיפשת סרטים מפחידים. משהו הפחיד אותך?"` },
   bullying: { title: "חיפוש שקשור להעלבות", short: "חיפוש על העלבות", why: "לפעמים ילד מחפש מילים שאמרו לו, וזה סימן שמשהו קרה.", say: g => `"קרה משהו עם החברים לאחרונה?"` },
@@ -68,7 +69,7 @@ const SEARCH_ALERTS = {
 const RANK = { red: 0, yellow: 1, green: 2 };
 const TYPE_RANK = { message: 0, comment: 1, search: 2, video: 3, night: 4, limit: 5 };
 // among alerts of the same level and type, the more dangerous topic first
-const TOPIC_RANK = ["selfharm", "stranger", "sexual", "challenge", "bullying", "diet", "personal", "drugs", "scam", "scary"];
+const TOPIC_RANK = ["selfharm", "stranger", "sexual", "challenge", "bullying", "diet", "personal", "alcohol", "drugs", "scam", "scary"];
 const topicRank = t => (TOPIC_RANK.includes(t) ? TOPIC_RANK.indexOf(t) : TOPIC_RANK.length);
 const worst = levels => levels.reduce((a, b) => (RANK[b] < RANK[a] ? b : a), "green");
 const hour = time => Number(time.slice(11, 13));
@@ -359,7 +360,7 @@ function analyzeWeek(parsed, review = alerts => alerts) {
     safetyScore,
     topics: [], // content is not sorted into topics for now; the report shows an empty state
     searches: rated.slice(0, 14).map(({ text, count, level: l }) => ({ text, count, level: l })),
-    alerts: all.slice(0, 4).map(({ short, ...a }) => a), // topic stays: trends.js counts it across weeks
+    alerts: all.filter((a, i) => i < 4 || (a.level === "red" && i < 8)).map(({ short, ...a }) => a), // up to 4, and a red one is not cut (up to 8). topic stays: trends.js counts it across weeks
     patterns: lib.patternsOf(parsed), // most watched authors, contacts, longest session, nights
     areas,
     // For the AI: the messages (all but the harmless ones), the searches the lists do not know, and what the rules

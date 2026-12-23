@@ -67,7 +67,8 @@ const RISK_WORDS = [
   { word: "גראס", topic: "drugs", level: "yellow" },
   { word: "vape", topic: "drugs", level: "yellow" },
   { word: "weed", topic: "drugs", level: "yellow" },
-  { word: "vodka", topic: "drugs", level: "yellow" },
+  { word: "vodka", topic: "alcohol", level: "red" },
+  { word: "להשתכר", topic: "alcohol", level: "red" },
 
   // Scary or violent content
   { word: "הכי מפחיד", topic: "scary", level: "yellow" },
@@ -83,20 +84,25 @@ const PREFIXES = ["", "ו", "ה", "ש", "ב", "ל", "מ", "כ"];
 // Returns the risky words found in a search or a message, as whole words only ("kmspico" is not "kms")
 // shortcut: no endings ("vapes", "מכוערות"); add those forms to the list when we see them
 function findRisks(text) {
-  return RISK_WORDS.filter(w => hasWord(text, w.word));
+  return RISK_WORDS.filter((w) => hasWord(text, w.word));
 }
 
 // True if `word` (a word or a phrase) is in `text` as whole words, also with a Hebrew prefix letter
 function hasWord(text, word) {
   if (!text) return false;
   const clean = " " + normalize(text) + " ";
-  return PREFIXES.some(p => clean.includes(" " + p + normalize(word) + " "));
+  return PREFIXES.some((p) => clean.includes(" " + p + normalize(word) + " "));
 }
 
 // Lower case, punctuation as spaces, one space between words: "Don't tell!!" -> "don t tell"
 // The words in the list go through it too, so "don't" in the list matches "don't" in a message
 function normalize(s) {
-  return s.toLowerCase().replace(/[.,!?;:"'’׳״()\-]/g, " ").replace(/\s+/g, " ").trim();
+  return s
+    .toLowerCase()
+    .replace(/[.,!?;:"'’׳״()\-]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-if (typeof module !== "undefined") module.exports = { RISK_WORDS, findRisks, hasWord };
+if (typeof module !== "undefined")
+  module.exports = { RISK_WORDS, findRisks, hasWord };

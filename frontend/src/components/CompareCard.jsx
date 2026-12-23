@@ -22,7 +22,7 @@ export default function CompareCard({ report, P }) {
   const s = cmp.safety
   const safety = s && [
     { k: 'ציון בטיחות', a: s.prev.safetyScore, b: s.cur.safetyScore, fmt: String, points: true, goodIsUp: true },
-    { k: 'תוכן תקין', a: s.prev.okPercent, b: s.cur.okPercent, fmt: (v) => `${v}%`, points: true, goodIsUp: true },
+    { k: 'תוכן לא מסוכן', a: s.prev.okPercent, b: s.cur.okPercent, fmt: (v) => `${v}%`, points: true, goodIsUp: true },
     { k: 'התראות דחופות', a: s.prev.urgent, b: s.cur.urgent, fmt: String, count: true, goodIsUp: false },
     { k: 'הודעות חשודות', a: s.prev.suspicious, b: s.cur.suspicious, fmt: String, count: true, goodIsUp: false },
   ].filter((r) => r.a != null && r.b != null)

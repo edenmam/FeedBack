@@ -15,14 +15,15 @@ const CALM = ['#6366f1', '#818cf8', '#38bdf8', '#14b8a6', '#4338ca', '#a5b4fc', 
 const HOT = ['#f25c6e', '#e11d48', '#fb7185']
 // "אחר" = videos we could not match to a topic: we don't know what is in them, so the report shows them in yellow, not as good.
 // Only the display changes: the safety score and saved reports keep the analysis' own level.
+// fromAI: the AI gave each topic its level and the server counted the shares by it, so "אחר" is shown as it is.
 const OTHER = 'אחר'
 const OTHER_COLOR = '#fbbf24'
-export function colorTopics(topics = []) {
+export function colorTopics(topics = [], fromAI = false) {
   let c = 0
   let h = 0
   return topics.map((t) => {
     if (t.level === 'red') return { ...t, color: HOT[h++ % HOT.length] }
-    if (t.name === OTHER) return { ...t, level: 'yellow', color: OTHER_COLOR, darkText: true }
+    if (t.name === OTHER && !fromAI) return { ...t, level: 'yellow', color: OTHER_COLOR, darkText: true }
     return { ...t, color: CALM[c++ % CALM.length] }
   })
 }

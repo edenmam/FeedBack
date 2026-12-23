@@ -14,7 +14,7 @@ function weekSummary(report) {
   };
 }
 
-const TOPIC_NAMES = { diet: "דיאטה", challenge: "אתגרים מסוכנים", scam: "מטבעות בחינם", scary: "תוכן מפחיד", drugs: "וייפ וסמים", selfharm: "פגיעה עצמית", sexual: "תוכן מיני" };
+const TOPIC_NAMES = { diet: "דיאטה", challenge: "אתגרים מסוכנים", scam: "מטבעות בחינם", scary: "תוכן מפחיד", drugs: "וייפ וסמים", alcohol: "אלכוהול", selfharm: "פגיעה עצמית", sexual: "תוכן מיני" };
 const RANK = { red: 0, yellow: 1, green: 2 };
 const known = (weeks, key) => weeks.filter(w => w[key] !== null && w[key] !== undefined);
 // true if each value is lower (or higher) than the one before it

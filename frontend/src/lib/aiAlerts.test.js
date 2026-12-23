@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { buildRequest, mergeAlerts, readAnswer } from './aiAlerts.js'
+import { buildRequest, mergeAlerts, mergeSearches, readAnswer } from './aiAlerts.js'
 
 const require = createRequire(import.meta.url)
 const { analyzeWeek, buildBeforeAI } = require('../../../parsers/analyze.js')
@@ -59,7 +59,7 @@ test('an alert that points at nothing in the export is dropped', () => {
   assert.equal(one({ type: 'limit' }), 0)
   assert.equal(read(parsed, { from: 'dan', quote: 'ציטוט שלא היה', highlight: ['ציטוט'] })[0].quote, null) // kept, without the quote
   assert.equal(readAnswer(example, buildBeforeAI(parsed)).alerts.length, 0) // the mock answer
-  for (const bad of [{}, null, { alerts: 'x' }, { alerts: [null, 1, {}] }]) assert.deepEqual(readAnswer(bad, buildBeforeAI(parsed)), { alerts: [], summary: null })
+  for (const bad of [{}, null, { alerts: 'x' }, { alerts: [null, 1, {}] }]) assert.deepEqual(readAnswer(bad, buildBeforeAI(parsed)), { alerts: [], summary: null, topics: [], contentBreakdown: null, basis: null, searches: [] })
 })
 
 test('without AI alerts the report is exactly the local analysis', () => {
@@ -124,4 +124,54 @@ test("the AI's summary is read as text, and changes nothing in the analysis", ()
   for (const none of [undefined, null, '', ' … ', 7, {}]) assert.equal(summaryOf(none), null)
   assert.equal(summaryOf('א'.repeat(5000)).length, 600)
   assert.deepEqual(report(week(), readAnswer({ summary: 'x', safetyScore: 1, stats: { videos: 1 } }, b).alerts), analyzeWeek(week()))
+})
+
+test('topics, their breakdown, the basis, the searches and the summary are taken as the server checked them', () => {
+  const beforeAI = buildBeforeAI({ ...week(), searches: [{ time, text: 'סליים' }] })
+  const topics = [{ name: 'מתכוני דיאטה והרזיה', percent: 30, level: 'red', why: 'למה', examples: ['דיאטה (×6)'], todo: 'לדבר' }, { name: 'סליים ויצירה', percent: 70, level: 'green', why: '', examples: [], todo: null }]
+  const answer = { summary: 'סיכום', topics, contentBreakdown: { green: 70, yellow: 0, red: 30 }, basis: { items: 12, readableOnly: true }, searches: [{ text: 'סליים', count: 1, level: 'yellow' }, { text: 'לא היה', count: 1, level: 'red' }], alerts: [] }
+  assert.deepEqual(readAnswer(answer, beforeAI), { ...answer, searches: [answer.searches[0]] })
+  // numbers that do not add up, or no breakdown (the example answer): no topics at all
+  assert.deepEqual(readAnswer({ ...answer, contentBreakdown: { green: 70, yellow: 0, red: 0 } }, beforeAI).topics, [])
+  assert.deepEqual(readAnswer(example, beforeAI).topics, [])
+  assert.deepEqual(readAnswer({ ...answer, topics: [], contentBreakdown: { green: 0, yellow: 0, red: 0 } }, beforeAI).basis, answer.basis) // says there was something to read
+})
+
+test('the AI can raise the level of a search or add a risky one, but not lower one', () => {
+  const s = (text, count, level) => ({ text, count, level })
+  assert.deepEqual(mergeSearches([s('דיאטה', 2, 'red'), s('סליים', 5, 'green'), s('שיר', 3, 'green')], [s('דיאטה', 2, 'green'), s('שיר', 3, 'yellow'), s('חדש', 1, 'red'), s('רגיל', 9, 'green')]),
+    [s('דיאטה', 2, 'red'), s('חדש', 1, 'red'), s('שיר', 3, 'yellow'), s('סליים', 5, 'green')])
+})
+
+// The bug from the live test: a plan to get drunk, in the messages of a 9-year-old. The word list may or may not know the word.
+test('a plan to get drunk at 9 reaches the AI whole, and its red alert reaches the report', () => {
+  const text = 'נלך להשתכר ברביעי'
+  for (const fromChild of [false, true]) for (const listed of [false, true]) {
+    const from = fromChild ? 'shira.star' : 'noa_k'
+    const parsed = { ...withMessages(msg('noa_k', 'noa_k', 'היי'), msg('noa_k', from, text, fromChild)), platform: 'instagram', child: { name: 'שירה', age: 9, gender: 'f' }, searches: [], watched: [] }
+    const beforeAI = buildBeforeAI(parsed)
+    if (!listed) beforeAI.riskWarnings = []
+    const { input, restore } = buildAIInput({ beforeAI }, { child: 'שירה' })
+    assert.equal(input.child.age, 9)
+    const sent = input.messages[1]
+    assert.deepEqual([sent.text, sent.fromChild, sent.from, sent.time], [text, fromChild, fromChild ? 'child1' : 'user1', time])
+    const answer = { summary: 'x', safetyScore: 50, topics: [], searches: [], areas: {}, alerts: [alert({ title: 'תכנון לשתות אלכוהול בגיל 9', quote: sent.text, highlight: ['להשתכר'], from: fromChild ? null : sent.from })] }
+    const [got, ...more] = report(parsed, readAnswer(restore(applyRules(answer, input)), beforeAI).alerts).alerts.filter((a) => a.quote === text)
+    assert.deepEqual([got.level, got.title, got.from, got.highlight, more.length], ['red', 'תכנון לשתות אלכוהול בגיל 9', fromChild ? null : 'noa_k', ['להשתכר'], 0])
+  }
+})
+
+test('a red alert on another matter by a sender who already has one is kept', () => {
+  const rule = { level: 'red', type: 'message', topic: 'bullying', from: 'dan', title: 'rule', detail: 'dan', quote: 'את מכוערת' }
+  const ai = { level: 'red', type: 'message', topic: 'alcohol', from: 'dan', title: 'ai', detail: '', quote: 'נלך להשתכר' }
+  assert.deepEqual(mergeAlerts([rule], [ai]), [rule, ai])
+  assert.deepEqual(mergeAlerts([rule], [{ ...ai, topic: 'bullying' }]), [rule]) // the same matter
+  assert.deepEqual(mergeAlerts([rule], [{ ...ai, level: 'yellow' }]), [rule])
+})
+
+test('red alerts are not cut from the report when there are more than four', () => {
+  const texts = ['אחת', 'שתיים', 'שלוש', 'ארבע', 'חמש', 'שש']
+  const parsed = { ...withMessages(...texts.map((t, i) => msg('c' + i, 'c' + i, t))), searches: [] }
+  const got = report(parsed, read(parsed, ...texts.map((quote, i) => ({ from: 'c' + i, quote, title: quote, level: i < 5 ? 'red' : 'yellow' })))).alerts
+  assert.deepEqual(got.filter((a) => a.type === 'message').map((a) => a.level), Array(5).fill('red'))
 })

@@ -24,6 +24,9 @@ const aiReport = (over = {}) => ({
 });
 const chat = (content) => ({ choices: [{ message: { content: JSON.stringify(content) } }] });
 
+// The export that was sent: the JSON after the line about the child
+const sentJson = () => { const { content } = calls[0].body.messages[1]; return JSON.parse(content.slice(content.indexOf("{"))); };
+
 let analyze, buildAIInput;
 
 test.before(async () => {
@@ -96,7 +99,7 @@ test("no real name reaches OpenAI, in any app, and the caller's object is not ch
 test("every entry goes, whole and in order; only names change", async () => {
   reply(200, chat(aiReport()));
   await analyze({ beforeAI: buildBeforeAI(EXPORTS.tiktok), period: "month" }, NAMES);
-  const sent = JSON.parse(calls[0].body.messages[1].content);
+  const sent = sentJson();
   assert.equal(sent.period, "month");
   assert.deepEqual(sent.child, { age: 9, gender: "f" });
   assert.deepEqual(sent["Direct Messages"].map((m) => [m.chat, m.from, m.fromChild, m.text]), [
@@ -110,7 +113,7 @@ test("every entry goes, whole and in order; only names change", async () => {
   // the sample week: as many entries as in the export
   calls = [];
   await analyze(request);
-  const week = JSON.parse(calls[0].body.messages[1].content);
+  const week = sentJson();
   const inGroups = (groups) => groups.reduce((n, g) => n + g.items.length, 0);
   assert.deepEqual(week.Activity.VideoList, []); // TikTok's links have no titles
   assert.equal(inGroups(week.Activity.SearchList), parsedExample.searches.length);
@@ -160,7 +163,7 @@ test("personal details never reach OpenAI, a friend's first name neither, and qu
     alerts: [{ level: "red", type: "message", title: "פרטים אישיים", detail: "user2 כתבה [address]", quote: "user2 אמרה: [phone], [email], אני גרה ברחוב [address] ולומדת בבית ספר [school]", highlight: [], from: "user2", suggestion: null }],
   })));
   const r = await analyze({ beforeAI: buildBeforeAI(parsed) }, { child: "שירה כהן" });
-  const sent = JSON.parse(calls[0].body.messages[1].content);
+  const sent = sentJson();
   assert.deepEqual(sent.messages.map((m) => m.text), ["user2 אמרה: [phone], [email], אני גרה ברחוב [address] ולומדת בבית ספר [school]", "child1 תתקשרי ל-[phone], גם user1 באה"]);
   assert.equal(sent.messages[0].time, "2026-12-05T16:00:00");
   assert.equal(r.summary, "מאיה לוי מסרה [מספר טלפון] לשירה כהן");
@@ -176,6 +179,25 @@ test("a message or comment copied into the summary is taken out of it", async ()
   assert.equal(await summaryFor('user2 כתב "child1, אל תספרי לאמא שאת ב-chat1" פעם אחת'), 'cool_guy_14 כתב "…" פעם אחת');
   assert.equal(await summaryFor("user2 ביקש: אל תספרי לאמא שאת שם"), "cool_guy_14 ביקש: … שם");
   assert.equal(await summaryFor("user2 ביקש לשמור סוד מאמא, ו-6 חיפושים על דיאטה"), "cool_guy_14 ביקש לשמור סוד מאמא, ו-6 חיפושים על דיאטה");
+});
+
+test("topics: the real names come back, and no message or comment is copied into them", async () => {
+  const beforeAI = buildBeforeAI({ ...EXPORTS.tiktok, messages: [...messages, msg("cool_guy_14", "cool_guy_14", "סודי ביותר")] });
+  reply(200, chat(aiReport({
+    topics: [{
+      name: "דיאטה והרזיה", percent: 70, level: "red", why: "child1 חיפשה דיאטה, וuser2 כתב: אל תספרי לאמא שאת ב-chat1", todo: "לדבר עם child1 על אל תספרי לאמא שאת",
+      examples: ["דיאטה לchild1 (×9)", "סודי ביותר", "user1 את כל כך רזה, child2 גם"],
+    }, { name: "מוזיקה של child2", percent: 45, level: "green", why: "", examples: ["קליפים (×3)"], todo: null }],
+    searches: [{ text: "דיאטה לchild1", count: 9, level: "red" }],
+  })));
+  const r = await analyze({ beforeAI }, NAMES);
+  assert.deepEqual(r.topics, [
+    { name: "דיאטה והרזיה", count: 4, percent: 61, level: "red", why: "שירה כהן חיפשה דיאטה, וcool_guy_14 כתב: …", examples: ["דיאטה לשירה"], todo: "לדבר עם שירה כהן על …" },
+    { name: "מוזיקה של נועה", count: 2, percent: 39, level: "green", why: "", examples: ["קליפים (×3)"], todo: null },
+  ]);
+  assert.deepEqual(r.searches, [{ text: "דיאטה לשירה", count: 1, level: "red" }]);
+  assert.deepEqual([r.contentBreakdown, r.basis], [{ green: 39, yellow: 0, red: 61 }, { items: 6, readableOnly: true }]); // a search, a comment and 4 messages
+  assert.doesNotMatch(JSON.stringify(r), /(user|chat|child)\d/);
 });
 
 test("the answer has child and range from the request, no numbers, and the alerts the AI missed", async () => {
@@ -198,4 +220,97 @@ test("errors: HTTP error, an answer that is not JSON, a missing field", async ()
   const { areas, ...noAreas } = aiReport(); // eslint-disable-line no-unused-vars
   reply(200, chat(noAreas));
   await assert.rejects(analyze(request), /areas/);
+});
+
+test("the child's age reaches the AI, in a line of its own and in the export", async () => {
+  const sentFor = async (child, body = {}) => {
+    calls = [];
+    reply(200, chat(aiReport()));
+    await analyze({ beforeAI: buildBeforeAI({ ...EXPORTS.instagram, child }), period: "week", ...body }, NAMES);
+    return calls[0].body.messages[1].content;
+  };
+  for (const body of [{}, { kidId: "k1" }]) {
+    const content = await sentFor({ name: "שירה כהן", age: 9, gender: "f" }, body);
+    assert.ok(content.startsWith("The child (child1) is 9 years old, a girl.\nReadable items: "));
+    assert.deepEqual(sentJson().child, { age: 9, gender: "f" });
+  }
+  assert.ok((await sentFor({ age: 12 })).startsWith("The child (child1) is 12 years old.\nReadable items: "));
+  assert.ok((await sentFor({})).startsWith("Readable items: ")); // no age: no line
+});
+
+// 3 messages and 2 searches, among 40 Instagram videos and likes that hold only an account name
+const SMALL = {
+  platform: "instagram", child, range, comments: [],
+  watched: Array.from({ length: 40 }, (_, i) => ({ time: "2026-12-05T16:00:00", link: null, title: null, author: "account_" + (i % 7) })),
+  likes: [{ time: "2026-12-05T16:00:00", author: "account_1" }],
+  searches: ["סליים", "איך מכינים סליים"].map((text) => ({ time: "2026-12-05T16:00:00", text })),
+  messages: ["יש לך את שיעורי הבית בחשבון למחר", "המבחן נדחה", "noga_x תביאי מחברת"].map((text) => msg("noga_x", "noga_x", text)),
+};
+const smallTopics = [
+  { name: "שיחות על בית ספר", percent: 3, level: "green", why: "user8 וchild1 מדברות על לימודים", examples: ["2 הודעות על שיעורי בית", "יש לך את שיעורי הבית בחשבון"], todo: null },
+  { name: "סליים ויצירה", percent: 2, level: "green", why: "", examples: ["סליים"], todo: null },
+];
+
+test("a small file: the AI is told how much there is to read, and its topics are kept", async () => {
+  reply(200, chat(aiReport({ topics: smallTopics, summary: "כתבו לה: יש לך את שיעורי הבית בחשבון למחר" })));
+  const r = await analyze({ beforeAI: buildBeforeAI(SMALL) }, NAMES);
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].body.messages[1].content.includes('Readable items: 5 (messages: 3, searches: 2). "topics" MUST NOT be empty: it covers all of them, messages too. The counts of the topics add up to 5'));
+  assert.deepEqual(r.topics.map((t) => [t.name, t.percent]), [["שיחות על בית ספר", 60], ["סליים ויצירה", 40]]);
+  assert.equal(r.topics[0].why, "noga_x ושירה כהן מדברות על לימודים");
+  assert.deepEqual(r.topics[0].examples, ["2 הודעות על שיעורי בית"]); // the copied message is gone, the description stays
+  assert.equal(r.summary, "כתבו לה: …");
+  assert.deepEqual(r.basis, { items: 5, readableOnly: true }); // not the 41 account names
+});
+
+test("no topics, or topics without percents: the AI is asked once more, only for them", async (t) => {
+  const log = t.mock.method(console, "warn", () => {});
+  const alerts = [{ level: "red", type: "message", title: "כותרת", detail: "", quote: "המבחן נדחה", highlight: [], from: "user8", suggestion: null }];
+  const beforeAI = buildBeforeAI(SMALL);
+  const run = async (first, second) => {
+    calls = [];
+    // chatJson reads `answer` when the request arrives, so it is switched after the first one
+    let n = 0;
+    Object.defineProperty(answerBox, "next", { configurable: true, get: () => (n++ ? second : first) });
+    reply(200, answerBox);
+    return analyze({ beforeAI }, NAMES);
+  };
+  const answerBox = { toJSON() { return chat(this.next); } };
+  for (const bad of [[], [{ name: "בית ספר", level: "green" }]]) {
+    const r = await run(aiReport({ topics: bad, alerts }), aiReport({ topics: smallTopics, summary: "אחר" }));
+    assert.equal(calls.length, 2);
+    assert.deepEqual([r.topics.length, r.contentBreakdown.green, r.summary, r.alerts.length], [2, 100, "סיכום", 1]);
+  }
+  const still = await run(aiReport({ topics: [], alerts }), aiReport({ topics: [] })); // no third time, and the alerts stay
+  assert.deepEqual([calls.length, still.topics, still.alerts.length, still.basis.items], [2, [], 1, 5]);
+  assert.doesNotMatch(log.mock.calls.flatMap((c) => c.arguments).join(), /המבחן|סליים|noga/);
+});
+
+test("nothing to read: no topics, no second request, no crash", async () => {
+  reply(200, chat(aiReport({ topics: [] })));
+  const r = await analyze({ beforeAI: buildBeforeAI({ ...SMALL, searches: [], messages: [msg("noga_x", "noga_x", "😂😂")] }) }, NAMES);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].body.messages[1].content.includes("Readable items"), false);
+  assert.deepEqual([r.topics, r.contentBreakdown, r.basis.items], [[], { green: 0, yellow: 0, red: 0 }, 0]);
+});
+
+test("93 items with 3 about drinking: one giant red topic is asked about again, and only 3% ends up red", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const many = (n, make) => Array.from({ length: n }, (_, i) => make(i));
+  const beforeAI = buildBeforeAI({
+    platform: "instagram", child, range, watched: [], likes: [], comments: [],
+    searches: many(5, () => ({ time: "2026-12-05T16:00:00", text: "demi lovato" })),
+    messages: [...many(85, (i) => msg("noga_x", "noga_x", "מה נשמע " + i)), ...many(3, (i) => msg("noga_x", "noga_x", "נלך להשתכר ברביעי " + i))],
+  });
+  const topic = (name, percent, level) => ({ name, percent, level, why: "", examples: [], todo: null });
+  const giant = [topic("שיחות עם חברים", 95, "red"), topic("דמי לובאטו", 5, "green")];
+  const split = [{ ...topic("שיחות יומיומיות", 91, "green"), count: 85 }, { ...topic("דיבורים על אלכוהול", 4, "red"), count: 3 }, { ...topic("דמי לובאטו", 5, "green"), count: 5 }];
+  let n = 0;
+  reply(200, { toJSON: () => chat(aiReport({ topics: n++ ? split : giant })) });
+  const r = await analyze({ beforeAI }, NAMES);
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].body.messages[1].content, /^In your previous answer one yellow or red topic held most/);
+  assert.deepEqual(r.topics.map((x) => [x.name, x.percent, x.count]), [["דיבורים על אלכוהול", 3, 3], ["שיחות יומיומיות", 92, 85], ["דמי לובאטו", 5, 5]]);
+  assert.deepEqual(r.contentBreakdown, { green: 97, yellow: 0, red: 3 });
+  assert.equal(r.alerts[0].level, "red"); // the danger itself is still an urgent alert
 });
