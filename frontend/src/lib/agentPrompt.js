@@ -22,11 +22,20 @@ const RULES = `היי! אני הורה, ואני צריך/ה עזרה בהורד
 
 כשקובץ מוכן, שלחו לי אותו כאן בלי לפתוח את ה-ZIP, או כתבו לי איפה מחכה קישור ההורדה. אל תשלחו אותו לאף אחד אחר, ומחקו את העותק שלכם אחרי שאאשר ששמרתי.`
 
+const SEND_ME = RULES.slice(RULES.indexOf('כשקובץ מוכן'))
+
+// With a secret upload link (lib/agentLink.js) the agent brings the files to FeedBack itself, instead of sending them to the parent
+const uploadTo = (link) => `כשהקבצים מוכנים, הורידו אותם בעצמכם ואל תפתחו את ה-ZIP. כשכולם אצלכם, פתחו בדפדפן שלכם את הקישור הזה, העלו את כולם יחד, וחכו עד שכתוב שהדוח נשמר:
+${link}
+אם אפליקציה אחת לא מוכנה אחרי 3 ימים, העלו את השאר. הקישור סודי. אל תשלחו אותו או את הקבצים לאף אחד. בסוף מחקו את הקבצים אצלכם וכתבו לי שהדוח מוכן.`
+
 const WEEKLY = `אחרי הפעם הראשונה, עשו את זה כל שבוע באופן אוטומטי, ביום ובשעה שאבחר: בקשו קבצים חדשים, בדקו פעם ביום עד שהם מוכנים, ושלחו לי. כשאכתוב "עצרו", בטלו ומחקו את פרטי הכניסה ששמרתם.`
 
 const ONCE = 'בסוף, מחקו את פרטי הכניסה ששמרתם.'
 
-export const agentPrompt = ({ weekly = false } = {}) => [RULES, weekly ? WEEKLY : ONCE].join('\n\n')
+export const agentPrompt = ({ weekly = false, uploadLink = null } = {}) => (uploadLink
+  ? [RULES.replace(SEND_ME, () => uploadTo(uploadLink)), weekly ? WEEKLY.replace('ושלחו לי', 'והעלו אותם יחד לאותו קישור') : ONCE]
+  : [RULES, weekly ? WEEKLY : ONCE]).join('\n\n')
 
 // Opens the WhatsApp chat with the agent, with the message already written. The parent only presses send.
 export const whatsappLink = (text) => `https://wa.me/${AGENT.whatsapp}?text=${encodeURIComponent(text)}`

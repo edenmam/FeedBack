@@ -29,7 +29,8 @@ async function buildReports({ file, child, platform, kid, cloud }) {
 // The parent can have several children: each upload adds a child (or updates the child with the same name),
 // and the report has a menu to switch between them. Children and their reports are kept in this browser,
 // or, for a logged-in parent, in Supabase: then Root passes them in as `initial` and saves them with `persist`.
-export default function App({ initial, persist = saveKids }) {
+// `arrived`: the children again, when a report was added from outside this page (the parent's AI agent).
+export default function App({ initial, persist = saveKids, arrived = null }) {
   const cloud = !!initial // a logged-in parent: earlier reports are in the database too
   const [saved] = useState(() => {
     const s = initial ?? loadKids()
@@ -52,6 +53,15 @@ export default function App({ initial, persist = saveKids }) {
   const [form, setForm] = useState(() => formOf(saved.kids.find((k) => k.id === saved.activeId) ?? saved.kids[0]))
   const [period, setPeriod] = useState('week')
   const [error, setError] = useState(null)
+
+  // a report that the AI agent added: take the new list, and offer to open the report
+  const [news, setNews] = useState(null) // the child's id
+  const [taken, setTaken] = useState(null)
+  if (arrived && arrived !== taken) {
+    setTaken(arrived)
+    setKids(arrived.kids)
+    if (arrived.newFor) setNews(arrived.newFor)
+  }
 
   useEffect(() => persist(kids, activeId), [kids, activeId]) // eslint-disable-line react-hooks/exhaustive-deps -- persist is fixed
 
@@ -125,7 +135,18 @@ export default function App({ initial, persist = saveKids }) {
         <Report kid={active} kids={kids} period={period} onPeriod={setPeriod} onEdit={edit} onRemove={remove}
           onPick={(id) => { setActiveId(id); window.scrollTo(0, 0) }} onAddKid={() => uploadFor(null)} onNew={() => uploadFor(active)} onHelp={() => go('help')} />
       )
-    return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} />
+    return <Guide app={form.app} onApp={(app) => setForm({ ...form, app })} onNext={() => go('upload')} kids={kids} />
   }
-  return <HomeContext.Provider value={home}>{view()}</HomeContext.Provider>
+  const newsKid = kids.find((k) => k.id === news)
+  return (
+    <HomeContext.Provider value={home}>
+      {newsKid && screen !== 'loading' && (
+        <p role="status" dir="rtl" className="no-print bg-[#ecfdf5] px-4 py-2 text-center text-[15px] text-[#065f46]">
+          ✓ הדוח החדש של <bdi className="font-bold">{newsKid.child.name}</bdi> מוכן.{' '}
+          <button type="button" className="cursor-pointer font-bold underline" onClick={() => { setNews(null); setActiveId(newsKid.id); setPeriod('week'); go('report') }}>לצפייה בדוח</button>
+        </p>
+      )}
+      {view()}
+    </HomeContext.Provider>
+  )
 }

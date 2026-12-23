@@ -51,7 +51,7 @@ const GUIDES = {
 
 const APP_CHIPS = [['tiktok', 'טיקטוק'], ['youtube', 'יוטיוב'], ['instagram', 'אינסטגרם']]
 
-export default function Guide({ app, onApp, onNext }) {
+export default function Guide({ app, onApp, onNext, kids }) {
   const g = GUIDES[app]
   return (
     <>
@@ -66,7 +66,7 @@ export default function Guide({ app, onApp, onNext }) {
 
           {/* step 1 in one card, its parts in order: A pick the app, B follow the taps */}
           <StepCard n={1} title="מורידים את הקובץ מהאפליקציה">
-          <AgentCard />
+          <AgentCard kids={kids} />
 
           <p className="mb-4 text-[15px] font-bold text-sub">או מורידים לבד:</p>
           <h3 className="flex items-center gap-2 text-[17px] font-bold"><SubStep>א</SubStep>מאיזו אפליקציה?</h3>
