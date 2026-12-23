@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { analyzeExport, sampleReport } from './api/reportApi'
 import { ExportError } from './lib/readExport'
 import { addWeek, loadKids, sampleHistory, saveKids } from './lib/savedKids'
+import { addPast, pastReports } from './lib/pastReports'
 import Guide from './screens/Guide'
 import Upload from './screens/Upload'
 import Loading from './screens/Loading'
@@ -15,11 +16,11 @@ const toChild = (form) => ({ name: form.name.trim(), gender: form.gender, age: N
 const newId = () => Math.random().toString(36).slice(2, 10)
 
 // Both reports at once: weekly, and monthly. For the sample, the monthly one is the fixture in mocks/report-month.json.
-async function buildReports({ file, child, platform }) {
-  const [week, month] = await Promise.all([
-    analyzeExport({ file, child, platform, period: 'week' }),
-    analyzeExport({ file, child, platform, period: 'month', fast: true }),
-  ])
+// `kid` is the same child from before, if any: the new reports are compared with their saved ones.
+async function buildReports({ file, child, platform, kid, cloud }) {
+  const build = async (period, fast) =>
+    analyzeExport({ file, child, platform, period, fast, saved: file ? await pastReports(kid, period, { cloud }) : [] })
+  const [week, month] = await Promise.all([build('week', false), build('month', true)])
   return { week, month }
 }
 
@@ -28,6 +29,7 @@ async function buildReports({ file, child, platform }) {
 // and the report has a menu to switch between them. Children and their reports are kept in this browser,
 // or, for a logged-in parent, in Supabase: then Root passes them in as `initial` and saves them with `persist`.
 export default function App({ initial, persist = saveKids }) {
+  const cloud = !!initial // a logged-in parent: earlier reports are in the database too
   const [saved] = useState(() => {
     const s = initial ?? loadKids()
     // #report with nothing saved yet: show the sample child, so the link always works in a demo
@@ -62,10 +64,12 @@ export default function App({ initial, persist = saveKids }) {
     setError(null)
     go('loading')
     try {
-      const reports = await buildReports({ file, child, platform: platform || form.app })
+      const reports = await buildReports({ file, child, platform: platform || form.app, kid: same, cloud })
       // keep the child's settings and weekly history when the same child gets a new report
       const history = file ? addWeek(same?.history, reports.week) : sampleHistory(reports.week)
-      const kid = { ...same, id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports, history }
+      // the report being replaced goes into `past` too: it may be from before `past` existed
+      const past = addPast(addPast(same?.past, same?.reports ?? {}), reports)
+      const kid = { ...same, id: same?.id ?? newId(), child, platform: reports.week.platform, fromFile: !!file, reports, history, past }
       setKids((ks) => (same ? ks.map((k) => (k.id === same.id ? kid : k)) : [...ks, kid]))
       setActiveId(kid.id)
       setPeriod('week')

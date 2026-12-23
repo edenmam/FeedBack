@@ -22,8 +22,8 @@ export function colorTopics(topics = []) {
 export const APPS = { tiktok: 'טיקטוק', youtube: 'יוטיוב', instagram: 'אינסטגרם' }
 // Words that change with the report's period
 export const PERIODS = {
-  week: { label: 'שבועי', this: 'השבוע', inThe: 'בשבוע', days: 7, prev: 'השבוע הקודם', inPrev: 'בשבוע הקודם' },
-  month: { label: 'חודשי', this: 'החודש', inThe: 'בחודש', days: 30, prev: 'החודש הקודם', inPrev: 'בחודש הקודם' },
+  week: { label: 'שבועי', this: 'השבוע', inThe: 'בשבוע', days: 7, prev: 'השבוע הקודם', inPrev: 'בשבוע הקודם', next: 'בעוד שבוע' },
+  month: { label: 'חודשי', this: 'החודש', inThe: 'בחודש', days: 30, prev: 'החודש הקודם', inPrev: 'בחודש הקודם', next: 'בעוד חודש' },
 }
 export const DAYS = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
 export const isNight = (h) => h >= 23 || h < 6

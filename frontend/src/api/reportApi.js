@@ -10,7 +10,7 @@ import exampleAnswer from '../../../docs/report-example.json' // what the server
 import { buildRequests, mergeAlerts, readAnswer } from '../lib/aiAlerts'
 import { readExport } from '../lib/readExport'
 import { supabase } from '../lib/supabase'
-import { analyzeWeek, comparePeriods, periodBefore, safetyOf } from '../lib/parsers'
+import { analyzeWeek, comparePeriods, compareReports, periodBefore, safetyOf } from '../lib/parsers'
 import compareSample from '../mocks/compare.json' // the sample's period before, by the same code (sample-data/make-month-sample.js)
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -83,7 +83,7 @@ function fromParsed(parsed, child, period, aiAlerts = []) {
     child: { ...mockReport.child, ...child },
     range: parsed.range,
     settings: parsed.settings,
-    stats: { ...parsed.stats, messages: parsed.messages.length, daily: dailyMinutes(parsed) },
+    stats: { ...parsed.stats, messages: parsed.messages.length, searches: parsed.searches.length, daily: dailyMinutes(parsed) },
   }
 }
 
@@ -102,7 +102,7 @@ export function sampleReport({ child, platform, period = 'week' }) {
 
 // This period next to the one before, from the same file: `wide` is the file read for twice the period.
 // The period before goes through the same analysis as this one, so its safety numbers are real.
-// null = the file does not go back far enough; the report then says how to get a longer file.
+// null = the file does not go back far enough; then only a saved report can be compared with (compareReports).
 export function compareOf(wide, report, days) {
   const viewing = comparePeriods(wide, days)
   const prev = periodBefore(wide, days)
@@ -118,7 +118,8 @@ function withSampleCompare(report) {
 
 // Build one report. `file` null = the sample report (week: mocks/report.json, month: mocks/report-month.json).
 // `child` comes from the upload form: { name, gender: 'f' | 'm', age }; `period` is 'week' or 'month'.
-export async function analyzeExport({ file, child, platform, period = 'week', fast = false }) {
+// `saved`: summaries of the child's earlier reports of this period (lib/pastReports.js), to compare the new one with.
+export async function analyzeExport({ file, child, platform, period = 'week', fast = false, saved = [] }) {
   if (!file) {
     await wait(fast ? 200 : 3600)
     return sampleReport({ child, platform, period })
@@ -129,5 +130,5 @@ export async function analyzeExport({ file, child, platform, period = 'week', fa
   const [parsed, wide] = await Promise.all([readExport(file, child, days), readExport(file, child, days * 2), wait(fast ? 250 : 2400)])
   const { ai, alerts } = await askAI(parsed)
   const report = fromParsed(parsed, child, period, alerts)
-  return { ...report, ai, compare: compareOf(wide, report, days), fromFile: true } // the report says it was built from the parent's file
+  return { ...report, ai, compare: compareReports(report, saved, days, compareOf(wide, report, days)), fromFile: true } // the report says it was built from the parent's file
 }

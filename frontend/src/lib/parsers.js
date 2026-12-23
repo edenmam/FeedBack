@@ -15,4 +15,4 @@ Object.assign(globalThis, load(patternsSrc, '{ patternsOf }'))
 
 export const analyzeWeek = load(analyzeSrc, 'analyzeWeek')
 export const { weekSummary, trendsOf } = load(trendsSrc, '{ weekSummary, trendsOf }')
-export const { comparePeriods, periodBefore, safetyOf } = load(compareSrc, '{ comparePeriods, periodBefore, safetyOf }')
+export const { comparePeriods, periodBefore, safetyOf, summaryOf, compareReports } = load(compareSrc, '{ comparePeriods, periodBefore, safetyOf, summaryOf, compareReports }')
