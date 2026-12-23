@@ -8,8 +8,8 @@ test('the message names the 3 apps, JSON, the weekly task and where to upload', 
   for (const part of ['Instagram', 'TikTok', 'takeout.google.com', 'JSON', 'אחת לשבוע', 'https://feedback-6l5r.onrender.com', 'קישורים מאובטחים', 'ואל תניח שהפעולה הושלמה']) assert.ok(text.includes(part), part)
 })
 
-test('the message is honest: a parent writes, about the child\'s accounts', () => {
-  assert.ok(text.includes('אני הורה') && text.includes('החשבונות של הילד/ה'))
+test('the message is honest: it says the accounts are the child\'s', () => {
+  assert.ok(text.includes('של הילד/ה שלי') && text.includes('החשבונות של הילד/ה'))
 })
 
 test('the WhatsApp link goes to the agent, carries the whole message and stays under 8,000 characters', () => {
