@@ -26,12 +26,13 @@ function topContacts(messages, n = 5) {
 
 // The longest run of watching with no break over SESSION_GAP_MIN minutes: when it started, how many videos,
 // and their minutes by the app's estimate per video (the same estimate as stats.minutes, so the numbers agree)
-function longestSession(watched, minPerVideo) {
-  let best = null, start = null, prev = null, videos = 0;
+function longestSession(watched, minutesOf) {
+  let best = null, start = null, prev = null, videos = 0, minutes = 0;
   for (const w of watched) {
-    if (!prev || minutesBetween(prev.time, w.time) > SESSION_GAP_MIN) { start = w; videos = 0; }
+    if (!prev || minutesBetween(prev.time, w.time) > SESSION_GAP_MIN) { start = w; videos = 0; minutes = 0; }
     videos++;
-    if (!best || videos > best.videos) best = { start: start.time, videos, minutes: Math.round(videos * minPerVideo) };
+    minutes += minutesOf(w);
+    if (!best || videos > best.videos) best = { start: start.time, videos, minutes: Math.round(minutes) };
     prev = w;
   }
   return best;
@@ -50,13 +51,15 @@ function lateNights(watched) {
 
 function patternsOf(parsed) {
   const watched = [...(parsed.watched || [])].sort((a, b) => a.time.localeCompare(b.time));
-  const minPerVideo = parsed.stats?.videos ? parsed.stats.minutes / parsed.stats.videos : 0;
+  // several apps in one report (combine.js): each app keeps its own minutes per video
+  const rate = s => (s?.videos ? s.minutes / s.videos : 0);
+  const minutesOf = w => rate(parsed.stats?.byPlatform ? parsed.stats.byPlatform[w.platform] : parsed.stats);
   const hours = Array(24).fill(0);
   watched.forEach(w => hours[Number(w.time.slice(11, 13))]++);
   return {
     authors: topAuthors(watched),
     contacts: topContacts(parsed.messages || []),
-    longestSession: longestSession(watched, minPerVideo),
+    longestSession: longestSession(watched, minutesOf),
     busiestHour: watched.length ? hours.indexOf(Math.max(...hours)) : null,
     lateNights: lateNights(watched),
     // likes: how many and how many at night (TikTok has no creator for them, Instagram has the account)

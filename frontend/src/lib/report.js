@@ -28,6 +28,11 @@ export function colorTopics(topics = []) {
 }
 
 export const APPS = { tiktok: 'טיקטוק', youtube: 'יוטיוב', instagram: 'אינסטגרם' }
+// The app or apps of a report, in Hebrew. A report of several apps has platform "combined" and the list in `platforms`.
+export function appNames(r) {
+  const names = (r?.platforms ?? [r?.platform]).map((p) => APPS[p]).filter(Boolean)
+  return names.length ? names.join(', ') : r?.platform === 'combined' ? 'כמה אפליקציות' : ''
+}
 // Words that change with the report's period
 export const PERIODS = {
   week: { label: 'שבועי', this: 'השבוע', inThe: 'בשבוע', days: 7, prev: 'השבוע הקודם', inPrev: 'בשבוע הקודם', next: 'בעוד שבוע' },

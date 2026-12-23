@@ -10,11 +10,13 @@ function combineReports(reports, days = 7) {
   const rate = {};
   for (const r of list) rate[r.platform] = r.stats.videos ? r.stats.minutes / r.stats.videos : 0;
 
-  const tag = (r, key) => r[key].map(x => ({ ...x, platform: r.platform }));
+  const tag = (r, key) => (r[key] || []).map(x => ({ ...x, platform: r.platform }));
   const byTime = (a, b) => a.time.localeCompare(b.time);
   let watched = list.flatMap(r => tag(r, "watched")).sort(byTime);
   let searches = list.flatMap(r => tag(r, "searches")).sort(byTime);
   let messages = list.flatMap(r => tag(r, "messages")).sort(byTime);
+  let likes = list.flatMap(r => tag(r, "likes")).sort(byTime); // YouTube has no likes or comments
+  let comments = list.flatMap(r => tag(r, "comments")).sort(byTime);
 
   // The files may have been downloaded on different days: keep one week, ending on the latest date of them all
   if (days) {
@@ -25,6 +27,8 @@ function combineReports(reports, days = 7) {
     watched = watched.filter(x => x.time >= from);
     searches = searches.filter(x => x.time >= from);
     messages = messages.filter(x => x.time >= from);
+    likes = likes.filter(x => x.time >= from);
+    comments = comments.filter(x => x.time >= from);
   }
 
   // Same numbers as each parser computes, but over all apps together
@@ -64,6 +68,8 @@ function combineReports(reports, days = 7) {
     watched,
     searches,
     messages,
+    likes,
+    comments,
   };
 }
 

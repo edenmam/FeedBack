@@ -30,7 +30,10 @@ function periods(wide, days) {
   if (!to || !wide.watched) return null;
   const curFrom = addDays(to, -(days - 1));
   const prevTo = addDays(curFrom, -1);
-  const first = [...wide.watched, ...(wide.searches || []), ...(wide.messages || [])].map(x => x.time.slice(0, 10)).sort()[0];
+  // Several apps in one report (combine.js): the app that goes back the least decides, or the period before would miss an app
+  const all = [...wide.watched, ...(wide.searches || []), ...(wide.messages || [])];
+  const firstOf = items => items.map(x => x.time.slice(0, 10)).sort()[0];
+  const first = wide.platforms ? wide.platforms.map(p => firstOf(all.filter(x => x.platform === p)) ?? to).sort().at(-1) : firstOf(all);
   if (!first || first > prevTo) return null;
   // The file's first day is usually cut (the export starts mid-day), so when the file starts inside the period
   // before, skip that day. Less than half of the period before is too little to compare: no arrows at all.
@@ -47,16 +50,24 @@ function slice(wide, from, to) {
     if (Array.isArray(value) && value.length && value[0] && typeof value[0].time === "string") out[key] = value.filter(inside);
   }
   // Minutes per video differ by app (TikTok 24 seconds, YouTube 4 minutes), so take the parser's own estimate
-  const perVideo = wide.stats?.videos ? wide.stats.minutes / wide.stats.videos : 0;
+  const rate = s => (s?.videos ? s.minutes / s.videos : 0);
+  const apps = wide.stats?.byPlatform; // several apps: each keeps its own estimate
+  const minutesOf = w => rate(apps ? apps[w.platform] : wide.stats);
   const hours = Array.from({ length: 7 }, () => Array(24).fill(0));
-  out.watched.forEach(w => hours[dayOf(w.time)][hourOf(w.time)]++);
+  const minutesPerDay = Array(7).fill(0);
+  out.watched.forEach(w => { hours[dayOf(w.time)][hourOf(w.time)]++; minutesPerDay[dayOf(w.time)] += minutesOf(w); });
+  const byPlatform = apps && Object.fromEntries(Object.keys(apps).map(p => {
+    const videos = out.watched.filter(w => w.platform === p).length;
+    return [p, { videos, minutes: Math.round(videos * rate(apps[p])) }];
+  }));
   const night = out.watched.filter(w => isNight(hourOf(w.time))).length;
   out.stats = {
     videos: out.watched.length,
-    minutes: Math.round(out.watched.length * perVideo),
+    minutes: apps ? Object.values(byPlatform).reduce((n, p) => n + p.minutes, 0) : Math.round(out.watched.length * rate(wide.stats)),
     nightPercent: out.watched.length ? Math.round(night / out.watched.length * 100) : 0,
-    minutesPerDay: hours.map(day => Math.round(day.reduce((a, b) => a + b, 0) * perVideo)),
+    minutesPerDay: minutesPerDay.map(Math.round),
     hours,
+    ...(apps && { byPlatform }),
   };
   return out;
 }
@@ -113,21 +124,22 @@ function summaryOf(report) {
   // Reports made before stats.searches existed: the list holds at most 14 different searches, so a full one may be cut
   const searches = st.searches ?? report.compare?.cur?.searches ?? (listed.length < 14 ? listed.reduce((n, s) => n + (s.count || 1), 0) : null);
   return {
-    platform: report.platform, from, to, days: daysBetween(from, to),
+    platform: report.platform, ...(report.platforms && { platforms: report.platforms }), from, to, days: daysBetween(from, to),
     videos: st.videos || 0, minutes: st.minutes || 0, nightPercent: st.nightPercent || 0, searches, messages: st.messages || 0,
     safety: safetyOf(report),
   };
 }
 
 // The saved summary closest to the period right before this report, or null. Parents do not upload on the exact day, so
-// a week may be up to 2 days off and a month up to 5. Same app only: TikTok next to YouTube says nothing.
+// a week may be up to 2 days off and a month up to 5. The same app or apps only: TikTok next to YouTube says nothing.
+const appsOf = r => [...(r.platforms ?? [r.platform])].sort().join();
 function savedBefore(now, saved, days) {
   const half = Math.ceil(days / 2); // less than half a period is too little to compare, like in a file
   if (now.days < half) return null;
   const ideal = addDays(now.to, -days);
   const off = s => Math.abs(daysBetween(ideal, s.to) - 1);
   return saved
-    .filter(s => s.platform === now.platform && s.days >= half && off(s) <= (days > 7 ? 5 : 2))
+    .filter(s => appsOf(s) === appsOf(now) && s.days >= half && off(s) <= (days > 7 ? 5 : 2))
     .sort((a, b) => off(a) - off(b) || a.to.localeCompare(b.to))[0] || null; // a tie: the earlier one, it does not overlap
 }
 
