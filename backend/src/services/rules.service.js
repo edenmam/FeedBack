@@ -1,6 +1,8 @@
 // What the server fixes in the AI's answer: alerts it missed, levels, highlights, topic percents, score and risk areas.
-// Moved from server.js as it is (architecture plan, step 5). Most of it goes when the AI only reviews messages (forAI).
+// Reads beforeAI (utils/beforeAI.js): its entries, out of their groups, with the warnings about each one.
 // ---------- Rules: the AI can miss things, so the server makes sure of the basics ----------
+
+const { entriesOf } = require("../utils/beforeAI");
 
 const LEVELS = ["green", "yellow", "red"];
 const higher = (a, b) => (LEVELS.indexOf(a) >= LEVELS.indexOf(b) ? a : b);
@@ -123,13 +125,19 @@ const RISK_TOPICS = {
 // For children under 13 these topics are red, even where the word list says yellow
 const RED_FOR_YOUNG = ["diet", "challenge"];
 
+// report: the AI's answer. input: the beforeAI that was sent, names already replaced (child1 = the child).
 function applyRules(report, input) {
-  const age = input.child.age;
-  const girl = input.child.gender === "f";
+  const age = input.child?.age;
+  const girl = input.child?.gender === "f";
+  const entries = entriesOf(input);
+  // a warning on a topic this file does not know is left to the AI
+  const risky = (list) => list.map((e) => ({ ...e, riskWords: e.riskWords.filter((w) => Object.hasOwn(RISK_TOPICS, w.topic)) }))
+    .filter((e) => e.riskWords.length);
+  const riskySearches = risky(entries.searches);
   const ruleLevel = (w) =>
     age != null && age < 13 && RED_FOR_YOUNG.includes(w.topic)
       ? "red"
-      : w.level;
+      : asLevel(w.level);
   const topLevel = (words) => words.map(ruleLevel).reduce(higher, "green");
 
   report.alerts = (Array.isArray(report.alerts) ? report.alerts : []).filter(
@@ -139,12 +147,13 @@ function applyRules(report, input) {
   report.topics = Array.isArray(report.topics) ? report.topics : [];
   report.alerts.forEach((a) => {
     a.level = asLevel(a.level);
+    if (a.from === "child1") a.from = null; // null = the child wrote it (contract 2)
   });
 
   // 1. Every message with a risky word gets an alert (one per sender)
-  for (const m of input.messages.filter((m) => m.riskWords)) {
+  for (const m of risky(entries.messages)) {
     const level = topLevel(m.riskWords);
-    const sender = m.from === "הילד/ה" ? null : m.from;
+    const sender = m.fromChild ? null : m.from;
     const have = report.alerts.find(
       (a) =>
         a.type === "message" &&
@@ -169,7 +178,7 @@ function applyRules(report, input) {
 
   // 2. Every topic of risky searches gets an alert, and each risky search at least its rule level
   const byTopic = {};
-  for (const s of input.searches.filter((s) => s.riskWords)) {
+  for (const s of riskySearches) {
     const topic = s.riskWords[0].topic;
     (byTopic[topic] ||= []).push(s);
     const level = topLevel(s.riskWords);
@@ -177,6 +186,9 @@ function applyRules(report, input) {
     if (row) row.level = higher(asLevel(row.level), level);
     else report.searches.push({ text: s.text, count: 1, level });
   }
+  // the AI also uses type "search" for a video title, and that is not an alert about the searches
+  const searched = new Set(entries.searches.map((s) => s.text));
+  const elsewhere = new Set([...entries.titles, ...entries.comments].map((e) => e.text).filter((t) => !searched.has(t)));
   for (const [topic, list] of Object.entries(byTopic)) {
     const level = list
       .map((s) => topLevel(s.riskWords))
@@ -187,6 +199,7 @@ function applyRules(report, input) {
     const same = report.alerts.filter(
       (a) =>
         a.type === "search" &&
+        !elsewhere.has(a.quote) &&
         (texts.includes(a.quote) ||
           t.match.test(`${a.title} ${a.quote || ""}`)),
     );
@@ -210,45 +223,12 @@ function applyRules(report, input) {
     });
   }
 
-  // 3. Night viewing and the screen-time limit come from numbers, so the server decides them
-  const night = input.stats.nightPercent;
-  const nightLevel = night >= 20 ? "red" : night >= 10 ? "yellow" : null;
-  const nightAlert = report.alerts.find((a) => a.type === "night");
-  if (nightLevel && nightAlert)
-    nightAlert.level = higher(nightAlert.level, nightLevel);
-  if (nightLevel && !nightAlert)
-    report.alerts.push({
-      level: nightLevel,
-      type: "night",
-      title: "צפייה בשעות הלילה",
-      detail: `${night}% מהצפייה הייתה בין 23:00 ל-06:00. צפייה בלילה פוגעת בשינה ובריכוז.`,
-      quote: null,
-      highlight: [],
-      from: null,
-      suggestion: girl
-        ? '"בואי נחליט ביחד איפה הטלפון ישן בלילה."'
-        : '"בוא נחליט ביחד איפה הטלפון ישן בלילה."',
-    });
-  if (!nightLevel)
-    report.alerts = report.alerts.filter((a) => a.type !== "night");
+  // An alert about a risky title or comment is at least its rule level. The rules add no alert of their own for these.
+  for (const e of risky([...entries.titles, ...entries.comments]))
+    for (const a of report.alerts.filter((a) => a.quote === e.text)) a.level = higher(a.level, topLevel(e.riskWords));
 
-  const over = input.daysOverLimit;
-  const limitAlert = report.alerts.find((a) => a.type === "limit");
-  if (over > 0 && !limitAlert)
-    report.alerts.push({
-      level: "yellow",
-      type: "limit",
-      title: `עבר את הגבלת זמן המסך ב-${over} ימים`,
-      detail: `ההגבלה היא ${input.screenTimeLimitMin} דקות ביום, והיא נחצתה ב-${over} מתוך ${input.daysInReport} ימים.`,
-      quote: null,
-      highlight: [],
-      from: null,
-      suggestion: girl
-        ? '"שמתי לב שהזמן במסך עבר את מה שסיכמנו. מה יעזור לך לעצור בזמן?"'
-        : '"שמתי לב שהזמן במסך עבר את מה שסיכמנו. מה יעזור לך לעצור בזמן?"',
-    });
-  if (over === 0)
-    report.alerts = report.alerts.filter((a) => a.type !== "limit");
+  // 3. Night viewing and the screen-time limit come from numbers, which the app has and the AI does not
+  report.alerts = report.alerts.filter((a) => a.type !== "night" && a.type !== "limit");
 
   // 4. One alert per sender: keep the most urgent one
   const seen = new Set();
@@ -348,8 +328,8 @@ function applyRules(report, input) {
   const floor = { red: 70, yellow: 40, green: 0 };
   atLeast("messages", floor[worst(["message"])]);
   atLeast("content", floor[worst(["search"])]);
-  atLeast("sleep", floor[worst(["night"])]);
-  atLeast("screenTime", floor[worst(["limit"])]);
+  atLeast("sleep", 0);
+  atLeast("screenTime", 0);
   if (input.platform === "youtube") areas.messages = 0; // YouTube has no messages
   report.areas = areas;
 

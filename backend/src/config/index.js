@@ -33,7 +33,7 @@ module.exports = {
     model: env("OPENAI_MODEL", "gpt-4o"), // e.g. gpt-4o-mini, cheaper
     enabled: apiKey.startsWith("sk-") && apiKey.length > 3, // otherwise: mock mode
   },
-  // How many times POST /api/analyze may run in one day (UTC). One upload makes at most 16 requests (8 per report).
+  // How many times POST /api/analyze may run in one day (UTC). One upload makes 2 requests (a weekly and a monthly report).
   limits: {
     perParent: count("AI_DAILY_LIMIT_PER_PARENT", 60),
     total: count("AI_DAILY_LIMIT_TOTAL", 300),

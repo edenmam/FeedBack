@@ -1,5 +1,5 @@
 // Baseline tests for applyRules (backend/src/services/rules.service.js): what the server fixes in the AI's answer.
-// They pin today's behaviour so the refactor can move the code without changing it. No OpenAI call.
+// The input is beforeAI (parsers/analyze.js buildBeforeAI) with the names already replaced. No OpenAI call.
 // Run from the repo root: node --test backend/test
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -10,26 +10,27 @@ process.env.SUPABASE_URL = "";
 process.env.SUPABASE_PUBLISHABLE_KEY = "";
 const { applyRules } = require("../src/services/rules.service");
 
-// The input the server sends to the AI, with riskWords written by hand so the test does not depend on the word list
+const word = (section, text, w, topic, level, where = {}) => ({ section, ...where, text, word: w, topic, level, count: 1 });
+const one = (text) => ({ count: 1, items: [{ time: "2026-12-03T16:00:00", text }] });
+
+// The input the server sends to the AI, with the warnings written by hand so the test does not depend on the word list
 function input(over = {}) {
   return {
     platform: "tiktok",
     child: { age: 9, gender: "f" },
-    daysInReport: 7,
-    screenTimeLimitMin: null,
-    daysOverLimit: 0,
-    stats: { videos: 100, minutes: 40, avgMinutesPerDay: 6, nightPercent: 5 },
-    searches: [
-      { time: "2026-12-03T16:00:00", text: "דיאטה לילדות", riskWords: [{ word: "דיאטה", topic: "diet", level: "yellow" }] },
-      { time: "2026-12-04T16:00:00", text: "blackout challenge", riskWords: [{ word: "blackout challenge", topic: "challenge", level: "yellow" }] },
-      { time: "2026-12-05T16:00:00", text: "מיינקראפט" },
-    ],
-    messages: [
-      { time: "2026-12-03T20:00:00", chat: "stranger1", from: "stranger1", text: "אל תספרי לאמא", riskWords: [{ word: "אל תספרי", topic: "stranger", level: "red" }] },
+    range: { from: "2026-12-03", to: "2026-12-09" },
+    Activity: { VideoList: [{ count: 1, items: [{ time: "2026-12-03T16:00:00", link: "https://x/1", title: null }] }], SearchList: ["דיאטה לילדות", "blackout challenge", "מיינקראפט"].map(one), ItemFavoriteList: [] },
+    Comment: [],
+    "Direct Messages": [{ time: "2026-12-03T20:00:00", chat: "stranger1", from: "stranger1", fromChild: false, text: "אל תספרי לאמא" }],
+    riskWarnings: [
+      word("Activity.SearchList", "דיאטה לילדות", "דיאטה", "diet", "yellow"),
+      word("Activity.SearchList", "blackout challenge", "blackout challenge", "challenge", "yellow"),
+      word("Direct Messages", "אל תספרי לאמא", "אל תספרי", "stranger", "red", { chat: "stranger1", from: "stranger1" }),
     ],
     ...over,
   };
 }
+const empty = { Activity: {}, "Direct Messages": [], riskWarnings: [] };
 
 // An AI answer with the mistakes the rules are there to fix
 function aiAnswer() {
@@ -79,27 +80,13 @@ test("at 13 and over, the word list level is kept for diet and challenges", () =
   assert.equal(diet.level, "yellow");
 });
 
-test("night and limit alerts follow the numbers, not the AI", () => {
-  let r = applyRules(aiAnswer(), input()); // night 5%, no limit
-  assert.equal(r.alerts.some((a) => a.type === "night"), false);
-  assert.equal(r.alerts.some((a) => a.type === "limit"), false);
-
-  const noNight = aiAnswer();
-  noNight.alerts = noNight.alerts.filter((a) => a.type !== "night" && a.type !== "limit");
-  r = applyRules(noNight, input({ stats: { ...input().stats, nightPercent: 12 }, screenTimeLimitMin: 60, daysOverLimit: 2 }));
-  const night = r.alerts.find((a) => a.type === "night");
-  assert.equal(night.level, "yellow");
-  assert.match(night.suggestion, /בואי/); // a girl
-  const limit = r.alerts.find((a) => a.type === "limit");
-  assert.equal(limit.level, "yellow");
-  assert.match(limit.title, /2 ימים/);
-
-  r = applyRules(noNight, input({ stats: { ...input().stats, nightPercent: 25 } }));
-  assert.equal(r.alerts.find((a) => a.type === "night").level, "red");
+test("night and limit alerts are dropped: those numbers are the app's, and the AI does not get them", () => {
+  const r = applyRules(aiAnswer(), input());
+  assert.equal(r.alerts.some((a) => a.type === "night" || a.type === "limit"), false);
 });
 
 test("alerts are sorted red first", () => {
-  const r = applyRules(aiAnswer(), input({ stats: { ...input().stats, nightPercent: 12 } }));
+  const r = applyRules(aiAnswer(), input({ child: { age: 14, gender: "f" } }));
   const order = r.alerts.map((a) => a.level);
   assert.deepEqual(order, [...order].sort((a, b) => ["red", "yellow", "green"].indexOf(a) - ["red", "yellow", "green"].indexOf(b)));
 });
@@ -118,7 +105,7 @@ test("the score fits the number of red alerts", () => {
   assert.equal(applyRules(aiAnswer(), input()).safetyScore, 35);
   // no alerts at all: 80 to 100
   const clean = { ...aiAnswer(), safetyScore: 10, alerts: [] };
-  assert.equal(applyRules(clean, input({ searches: [], messages: [] })).safetyScore, 80);
+  assert.equal(applyRules(clean, input(empty)).safetyScore, 80);
 });
 
 test("each area is at least as high as its alerts; YouTube has no messages", () => {
@@ -128,7 +115,7 @@ test("each area is at least as high as its alerts; YouTube has no messages", () 
   assert.equal(r.areas.sleep, 10);
   assert.equal(r.areas.screenTime, 10);
 
-  r = applyRules(aiAnswer(), input({ platform: "youtube", messages: [] }));
+  r = applyRules(aiAnswer(), { platform: "youtube", child: { age: 9, gender: "f" }, watchHistory: [], searchHistory: [], riskWarnings: [] });
   assert.equal(r.areas.messages, 0);
 });
 
@@ -138,4 +125,39 @@ test("a broken AI answer does not crash the rules", () => {
   assert.ok(r.alerts.every((a) => ["green", "yellow", "red"].includes(a.level)));
   assert.equal(typeof r.safetyScore, "number");
   assert.equal(r.topics.reduce((a, t) => a + t.percent, 0), 100);
+});
+
+test("YouTube, Instagram and TikTok: risky searches and messages inside groups are found, whatever is missing", () => {
+  const clean = () => ({ ...aiAnswer(), alerts: [], searches: [] });
+  const group = { count: 2, items: [{ text: "how to make slime at home" }, { text: "how to make a vape at home" }] };
+  const vape = (section) => word(section, "how to make a vape at home", "vape", "drugs", "yellow");
+  const dm = { chat: "c", from: "user1", fromChild: false, text: "אל תספרי" };
+  const inputs = {
+    youtube: { searchHistory: [group], riskWarnings: [vape("searchHistory")] },
+    instagram: { searches: [group], messages: [dm], riskWarnings: [vape("searches"), word("messages", dm.text, dm.text, "stranger", "red", { chat: "c", from: "user1" })] },
+    tiktok: { Activity: { SearchList: [group] }, "Direct Messages": [dm], riskWarnings: [vape("Activity.SearchList"), word("Direct Messages", dm.text, dm.text, "stranger", "red", { chat: "c", from: "user1" })] },
+  };
+  for (const [platform, sections] of Object.entries(inputs)) {
+    const r = applyRules(clean(), { platform, child: { age: 9, gender: "f" }, ...sections });
+    assert.equal(r.alerts.find((a) => a.type === "search").quote, "how to make a vape at home", platform); // the second item, not the first
+    assert.equal(r.alerts.some((a) => a.from === "user1"), platform !== "youtube", platform);
+    for (const broken of [{}, { riskWarnings: null }, { riskWarnings: [null, 1] }, { Activity: null, searches: [null], messages: [{}] }])
+      assert.ok(Array.isArray(applyRules(clean(), { platform, ...broken }).alerts), platform);
+  }
+});
+
+test("a risky title or comment raises the AI's alert about it, and never takes the place of a search alert", () => {
+  const answer = { ...aiAnswer(), alerts: [{ level: "yellow", type: "search", title: "אתגר מסוכן", detail: "", quote: "blackout challenge video", highlight: [], from: null }] };
+  const r = applyRules(answer, {
+    platform: "youtube", child: { age: 9, gender: "f" },
+    watchHistory: [{ count: 1, items: [{ title: "blackout challenge video" }] }], searchHistory: [one("blackout challenge")],
+    riskWarnings: [word("watchHistory", "blackout challenge video", "challenge", "challenge", "yellow"), word("searchHistory", "blackout challenge", "challenge", "challenge", "yellow")],
+  });
+  assert.deepEqual(r.alerts.map((a) => [a.quote, a.level]).sort(), [["blackout challenge video", "red"], ["blackout challenge", "red"]]);
+});
+
+test("a message the child wrote is an alert with from: null", () => {
+  const own = { chat: "chat1", from: "child1", fromChild: true, text: "אני רוצה למות" };
+  const r = applyRules({ ...aiAnswer(), alerts: [] }, input({ ...empty, "Direct Messages": [own], riskWarnings: [word("Direct Messages", own.text, "למות", "selfharm", "red", { chat: "chat1", from: "child1" })] }));
+  assert.deepEqual(r.alerts.map((a) => [a.type, a.from, a.level]), [["message", null, "red"]]);
 });

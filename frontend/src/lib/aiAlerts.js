@@ -1,87 +1,77 @@
 // What the app sends to the AI server (POST /api/analyze) and what it takes from the answer (#7).
-// Sent: only the messages worth reading (analysis.forAI, docs/algorithm.md), without the names of the child, the people
-// who wrote or the chats: everyone gets a label ("איש קשר 1"), and the real names stay here to put back in the answer.
-// Names that people typed inside a message are part of its text, so they are sent as they are.
-// Taken: only the alerts about messages. The score, topics, areas and searches always come from parsers/analyze.js.
+// Sent: the whole export of the period (beforeAI, parsers/analyze.js), with the real usernames. The server hides them, and
+// the children's names, before anything goes to OpenAI, and puts them back in the answer (analyze.service.js).
+// Taken: the alerts, and the short written summary. The score, areas, searches and every number always come from parsers/analyze.js.
 
-const MAX_REQUESTS = 8 // for one report: every request also pays for the server's long prompt (about 6,000 tokens)
-const LABEL = /(?:איש קשר|שיחה|קבוצה) \d+/g
 const same = (s) => String(s ?? '').replace(/\s+/g, ' ').trim()
+const list = (v) => (Array.isArray(v) ? v : [])
+const items = (groups) => list(groups).flatMap((g) => list(g?.items))
 
-// A parsed export (contract 1) and its forAI -> the requests to send; [] when there is no message to send.
-// In one request with several chats, the AI reports the most obvious stranger and misses a second one. So the chats where
-// the rules already found something go together, and every other chat goes alone, or shares when there are too many.
-export function buildRequests(parsed, forAI) {
-  const chats = forAI?.chats ?? []
-  const found = new Set(forAI?.found.map((a) => a.from))
-  const known = chats.filter((c) => c.messages.some((m) => found.has(m.from)))
-  const others = chats.filter((c) => !known.includes(c))
-  const groups = Array.from({ length: Math.min(others.length, MAX_REQUESTS - (known.length ? 1 : 0)) }, () => [])
-  others.forEach((c, i) => groups[i % groups.length].push(c))
-  if (known.length) groups.unshift(known)
-  return groups.map((group) => buildRequest(parsed, forAI.child, group))
-}
-
-// Some chats -> { body, names, messages }. body goes to the server; names (label -> real name) and messages stay in the browser for readAnswer.
-function buildRequest(parsed, child, chats) {
-  const names = new Map()
-  const labels = new Map()
-  const label = (kind, name) => {
-    const key = `${kind}|${name}`
-    if (!labels.has(key)) {
-      const text = `${kind} ${[...labels.keys()].filter((k) => k.startsWith(`${kind}|`)).length + 1}`
-      labels.set(key, text)
-      names.set(text, name)
-    }
-    return labels.get(key)
-  }
-  const messages = chats.flatMap(({ chat, messages: list }) => {
-    const group = new Set(list.filter((m) => m.from !== 'child').map((m) => m.from)).size > 1
-    const chatLabel = label(group ? 'קבוצה' : 'שיחה', chat)
-    return list.map((m) => ({ chat: chatLabel, from: m.from === 'child' ? null : label('איש קשר', m.from), text: m.text }))
-  })
+// beforeAI -> its texts by kind: { message: [{ text, from }], comment, search, video: [{ text }] }. from null = the child wrote it.
+function textsOf(b) {
+  const plain = (rows, key = 'text') => rows.filter((e) => e?.[key]).map((e) => ({ text: e[key], from: null }))
   return {
-    names,
-    messages,
-    body: {
-      platform: parsed.platform,
-      child: { age: child.age, gender: child.gender },
-      // The server needs these two fields, but only the messages matter here. With no dates or numbers, a chat that is
-      // the same in the week and in the month is the same request, and is sent once (askServer in api/reportApi.js).
-      stats: { videos: 0, minutes: 0, nightPercent: 0 },
-      searches: [],
-      messages: messages.map((m) => ({ ...m, fromChild: m.from === null })),
-    },
+    message: list(b.messages ?? b['Direct Messages']).filter((m) => m?.text).map((m) => ({ text: m.text, from: m.fromChild ? null : m.from })),
+    comment: plain(list(b.comments ?? b.Comment)),
+    search: plain(items(b.searchHistory ?? b.searches ?? b.Activity?.SearchList)),
+    video: plain(items(b.watchHistory ?? b.watched), 'title'),
   }
 }
 
-// The server's answer -> its message alerts, with the real names back.
-// An alert about someone we did not send is dropped, and so is a quote that is not in that person's messages.
-export function readAnswer(answer, { names, messages }) {
-  const real = (text) => String(text ?? '').replace(LABEL, (l) => names.get(l) ?? l)
-  return (Array.isArray(answer?.alerts) ? answer.alerts : []).flatMap((a) => {
-    if (a?.type !== 'message' || !['red', 'yellow'].includes(a.level) || !a.title) return []
-    const from = a.from ?? null // null = the child wrote it
-    const theirs = messages.filter((m) => m.from === from)
+// The one request for a report, or null when the export has no text to read (TikTok gives links without titles).
+// kidId and childName are only for the server, to hide the name of a saved child and of a new one.
+export function buildRequest(beforeAI, { period = null, kidId = null, childName = null } = {}) {
+  return Object.values(textsOf(beforeAI)).some((l) => l.length) ? { beforeAI, period, kidId, childName } : null
+}
+
+const MAX_SUMMARY = 600 // the prompt asks for one sentence
+
+// The server's answer -> { alerts, summary }. summary: the AI's own words for the parent (the server already removed copied
+// messages from it), or null.
+// alerts: about messages, comments, searches and video titles.
+// Each one must point at something that is really in the export: a sender, or a quote. The kind is where the quote was
+// found, not what the AI called it (it has no type for a comment or a video). Night and screen time are numbers: not taken.
+export function readAnswer(answer, beforeAI) {
+  const summary = typeof answer?.summary === 'string' && /\p{L}/u.test(answer.summary) ? same(answer.summary).slice(0, MAX_SUMMARY) : null
+  return { alerts: readAlerts(answer, beforeAI), summary }
+}
+
+function readAlerts(answer, beforeAI) {
+  const texts = textsOf(beforeAI)
+  const find = (rows, quote) => rows.find((e) => same(e.text) === quote) ?? rows.find((e) => same(e.text).includes(quote))
+  return list(answer?.alerts).flatMap((a) => {
+    if (!a?.title || !['red', 'yellow'].includes(a.level) || ['night', 'limit'].includes(a.type)) return []
+    const from = a.from ?? null
     const quote = same(a.quote)
-    const found = quote && theirs.find((m) => same(m.text).includes(quote))
-    if (!theirs.length || (from === null && !found)) return []
+    const kinds = from ? ['message'] : a.type === 'message' ? ['message', 'comment', 'search', 'video'] : ['search', 'video', 'comment', 'message']
+    const rows = (kind) => texts[kind].filter((e) => e.from === from)
+    const type = kinds.find((kind) => quote && find(rows(kind), quote)) ?? (from && rows('message').length ? 'message' : null)
+    if (!type) return []
+    const found = quote ? find(rows(type), quote) : undefined
     return [{
-      level: a.level, type: 'message', topic: null, short: real(a.title), title: real(a.title), detail: real(a.detail),
+      level: a.level, type, short: a.title, title: a.title, detail: String(a.detail ?? ''),
+      // the topic of the word list, if it knows this text: mergeAlerts joins alerts on one topic by it
+      topic: type === 'message' ? null : list(beforeAI.riskWarnings).find((w) => w.text === found.text)?.topic ?? null,
       quote: found ? found.text : null,
-      highlight: found && Array.isArray(a.highlight) ? a.highlight.filter((h) => h && found.text.includes(h)) : [],
-      from: from && names.get(from),
-      suggestion: a.suggestion ? real(a.suggestion) : null,
+      highlight: found ? list(a.highlight).filter((h) => h && found.text.includes(h)) : [],
+      from,
+      suggestion: a.suggestion || null,
     }]
   })
 }
 
-// The rules' message alerts + the AI's. The AI can add an alert or make one more urgent, but never removes or lowers one:
-// the server does not get what the rules found, so a missing alert does not mean the AI checked it and disagreed.
+// One alert for each sender, for each quote, and for each topic the child searched or wrote about (a video on that topic is
+// another matter: the feed may have chosen it).
+const sought = (a) => a.type === 'search' || a.type === 'comment'
+const sameMatter = (a, b) => (a.from ? a.from === b.from
+  : (a.quote && a.quote === b.quote) || (a.topic && a.topic === b.topic && (a.type === b.type || (sought(a) && sought(b)))))
+
+// The rules' alerts + the AI's. The AI can add an alert or make one more urgent, but never removes or lowers one:
+// a missing alert does not mean the AI checked it and disagreed.
 export function mergeAlerts(rules, ai) {
   const out = [...rules]
   for (const a of ai) {
-    const i = out.findIndex((r) => (a.from ? r.from === a.from : a.quote && r.quote === a.quote))
+    const i = out.findIndex((r) => sameMatter(a, r))
     // a yellow alert about someone a rule alert already names (a group's insults are one alert for all of them) adds nothing
     const named = a.from && a.level === 'yellow' && rules.some((r) => r.detail.includes(a.from))
     if (i < 0) { if (!named) out.push(a) }

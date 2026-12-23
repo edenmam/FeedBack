@@ -61,7 +61,7 @@ Settings are in `.env` (copy `.env.example`). Without `OPENAI_API_KEY` the serve
 
 | Address | What it does |
 |---|---|
-| `POST /api/analyze` | Contract 1 (parser output) in, contract 2 (report) out. See [`docs/contracts.md`](docs/contracts.md) |
+| `POST /api/analyze` | `{ beforeAI, period, kidId, childName }` in (`buildBeforeAI` in `parsers/analyze.js`), the AI's report out: contract 2 without `stats`. Names are hidden before OpenAI. See [`docs/contracts.md`](docs/contracts.md) |
 | `GET /api/kids`, `GET /api/reports` | The logged-in parent's saved children and reports (Supabase; 503 without it) |
 | `/` | The built app (`npm run build`). Without a build, redirects to the old single-page report at `/legacy/` |
 
@@ -74,8 +74,8 @@ How the backend is laid out (`backend/src/`):
 | `server.js`, `app.js` | Starts the server; sends each request to a route, a redirect or a file in `public/` |
 | `routes/` | Every API address and the redirects |
 | `controllers/` | The HTTP part of each route: read the request, answer with a status |
-| `services/` | The work: `analyze.service` (mock or AI), `openai.client`, `rules.service` (fixes the AI's answer), `supabase.service`, `usage.service` (daily limit) |
-| `prompts/` | The AI's system prompt, in four parts. `backend/test/prompts.test.js` fails on any change, so prompt changes are deliberate |
+| `services/` | The work: `analyze.service` (mock or AI), `openai.client`, `rules.service` (fixes the AI's answer), `anonymize.service` (hides names and personal details from the AI), `supabase.service`, `usage.service` (daily limit) |
+| `prompts/` | The AI's system prompt: an intro about the input and four parts. `backend/test/prompts.test.js` fails on any change, so prompt changes are deliberate |
 | `config/` | Settings from `.env` |
 | `utils/` | HTTP, static files and dates |
 

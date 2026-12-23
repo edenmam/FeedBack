@@ -64,7 +64,7 @@ test("the AI gets the messages, not the watch list or the numbers", () => {
   assert.ok(JSON.stringify(r.forAI).length < JSON.stringify(week).length / 20);
   assert.equal(r.forAI.chats.find(c => c.chat === "model.agency_il").messages.length, 6);
   assert.deepEqual(r.forAI.found.map(f => f.from).sort(), ["model.agency_il", "noga_x"]);
-  assert.ok(!r.forAI.searches.includes("איך מכינים סליים"), "known topics stay with the rules");
+  assert.ok(r.forAI.searches.includes("איך מכינים סליים"), "every search with no risky word goes");
 });
 
 test("harmless messages and family chats are not sent", () => {

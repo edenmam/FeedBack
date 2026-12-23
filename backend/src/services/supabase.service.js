@@ -57,4 +57,11 @@ async function listReports(db, { kid, period = 'week', limit = 12 }) {
   return data
 }
 
-module.exports = { login, asParent, asAdmin, listKids, listReports, configured }
+// Every child of this parent, only id and profile: the names to hide before the AI (controllers/analyze.controller.js)
+async function listKidProfiles(db) {
+  const { data, error } = await db.from('kids').select('id, child')
+  if (error) throw error
+  return data
+}
+
+module.exports = { login, asParent, asAdmin, listKids, listReports, listKidProfiles, configured }

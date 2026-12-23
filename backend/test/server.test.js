@@ -10,6 +10,8 @@ const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..", "..");
 const parsedExample = require(path.join(ROOT, "docs", "parsed-example.json"));
+const { buildBeforeAI } = require(path.join(ROOT, "parsers", "analyze.js"));
+const request = { beforeAI: buildBeforeAI(parsedExample), period: "week", kidId: null, childName: "שירה" };
 const reportExample = require(path.join(ROOT, "docs", "report-example.json"));
 
 let child, base;
@@ -99,17 +101,28 @@ test("a malformed URL gets 400 and the server keeps running", async () => {
 
 // ---------- POST /api/analyze (mock mode) ----------
 
-test("mock mode answers in contract 2, with child, range and stats copied from the request", async () => {
-  const r = await post("/api/analyze", JSON.stringify(parsedExample));
+test("mock mode answers in contract 2 without the numbers, with child and range from the request", async () => {
+  const r = await post("/api/analyze", JSON.stringify(request));
   assert.equal(r.status, 200);
   const report = await r.json();
-  assert.deepEqual(Object.keys(report).sort(), Object.keys(reportExample).sort());
-  assert.deepEqual(report.child, parsedExample.child);
+  assert.deepEqual(Object.keys(report).sort(), Object.keys(reportExample).filter((k) => k !== "stats").sort());
+  assert.deepEqual(report.child, { age: 9, gender: "f" });
   assert.deepEqual(report.range, parsedExample.range);
-  assert.deepEqual(report.stats, parsedExample.stats);
   // the rest is the example report
   assert.equal(report.safetyScore, reportExample.safetyScore);
   assert.deepEqual(report.alerts, reportExample.alerts);
+});
+
+test("missing and empty sections are fine", async () => {
+  for (const beforeAI of [{ platform: "youtube" }, { platform: "instagram", messages: [] }, { platform: "tiktok", Activity: null, Comment: null }])
+    assert.equal((await post("/api/analyze", JSON.stringify({ beforeAI }))).status, 200, JSON.stringify(beforeAI));
+});
+
+test("a body of 1.9 MB passes, one over 2 MB gets 400", async () => {
+  const big = (bytes) => JSON.stringify({ beforeAI: { platform: "tiktok", Comment: [{ text: "a".repeat(bytes) }] } });
+  assert.equal((await post("/api/analyze", big(1.9 * 1024 * 1024))).status, 200);
+  const over = await post("/api/analyze", big(2.1 * 1024 * 1024)).catch(() => null); // the server may close the connection first
+  if (over) assert.equal(over.status, 400);
 });
 
 test("a body that is not JSON gets 400", async () => {
@@ -118,10 +131,13 @@ test("a body that is not JSON gets 400", async () => {
   assert.ok((await r.json()).error);
 });
 
-test("JSON that is not contract 1 gets 400", async () => {
-  for (const body of [{}, { stats: {} }, { stats: {}, searches: [] }, { stats: {}, messages: [] }, null]) {
+test("a body without a valid beforeAI gets 400", async () => {
+  const bad = [null, [], {}, { beforeAI: null }, { beforeAI: [] }, { beforeAI: {} }, { beforeAI: { platform: "combined" } }, { beforeAI: { platform: "toString" } },
+    { beforeAI: { platform: "youtube", watchHistory: {} } }, { beforeAI: { platform: "tiktok", Activity: { VideoList: "x" } } }, { beforeAI: { platform: "youtube", riskWarnings: 5 } },
+    { ...request, period: "year" }, { ...request, kidId: 7 }, { ...request, childName: {} }, parsedExample];
+  for (const body of bad) {
     const r = await post("/api/analyze", JSON.stringify(body));
-    assert.equal(r.status, 400, JSON.stringify(body));
+    assert.equal(r.status, 400, JSON.stringify(body).slice(0, 80));
   }
 });
 

@@ -1,8 +1,9 @@
-// Local analysis: the report's score, risk areas, alerts, topics and search levels (contract 2) from contract 1,
+// Local analysis: the report's score, risk areas, alerts and search levels (contract 2) from contract 1,
 // with word lists and simple rules instead of AI. It runs in the browser, so nothing leaves the parent's phone.
-// The rules do the numbers, searches and topics. The AI reads the messages (`forAI`), where word lists miss the most.
+// The rules do the numbers and the risky words. Content is not sorted into topics here, so `topics` is always [].
+// The AI reads the messages (`forAI`), where word lists miss the most. buildBeforeAI makes its next, fuller payload.
 // Run the tests: node --test parsers
-const lib = typeof require !== "undefined" ? { ...require("./riskWords"), ...require("./topics"), ...require("./patterns") } : globalThis;
+const lib = typeof require !== "undefined" ? { ...require("./riskWords"), ...require("./patterns"), ...require("./grouping") } : globalThis;
 
 // ---------- Word lists for messages ----------
 
@@ -62,23 +63,10 @@ const SEARCH_ALERTS = {
   personal: { title: "חיפוש שקשור לפרטים אישיים", short: "חיפוש על פרטים אישיים", why: "כדאי לוודא שהילד לא משתף כתובת או בית ספר עם זרים.", say: g => `"${g.lets} נדבר על מה בסדר לספר ברשת ומה לא."` },
 };
 
-// Why each topic is green or yellow, and what to do about a yellow one (topics.js names)
-const TOPIC_INFO = {
-  "דיאטות ודימוי גוף": { why: "תוכן על רזון ודיאטות לא מתאים לגיל הזה.", todo: "לדבר על גוף בריא, ולא על משקל." },
-  "אתגרים ותוכן מפחיד": { why: "אתגרים ותוכן אימה יכולים להפחיד או לסכן.", todo: "לשאול מה ראה ואיך זה הרגיש." },
-  "יופי וטיפוח": { why: "בגיל צעיר, תוכן טיפוח יכול ללחוץ על הדימוי העצמי.", todo: "לשאול מה מוצא חן בעיניו בסרטונים האלה." },
-  "גיימינג": { why: "משחקים מתאימים לגיל, כל עוד אין צ׳אט עם זרים.", todo: null },
-  "יצירה ומדע": { why: "תוכן שמעודד יצירתיות וסקרנות.", todo: null },
-  "לימודים": { why: "תוכן לימודי.", todo: null },
-  "הומור": { why: "תוכן קליל ומצחיק.", todo: null },
-  "מוזיקה וריקוד": { why: "תוכן יצירתי.", todo: null },
-  "אחר": { why: "תוכן מגוון שלא זיהינו את הנושא שלו.", todo: null },
-};
-
 // ---------- Small helpers ----------
 
 const RANK = { red: 0, yellow: 1, green: 2 };
-const TYPE_RANK = { message: 0, comment: 1, search: 2, night: 3, limit: 4 };
+const TYPE_RANK = { message: 0, comment: 1, search: 2, video: 3, night: 4, limit: 5 };
 // among alerts of the same level and type, the more dangerous topic first
 const TOPIC_RANK = ["selfharm", "stranger", "sexual", "challenge", "bullying", "diet", "personal", "drugs", "scam", "scary"];
 const topicRank = t => (TOPIC_RANK.includes(t) ? TOPIC_RANK.indexOf(t) : TOPIC_RANK.length);
@@ -103,11 +91,19 @@ function defaultLimit(age) {
 
 // ---------- Messages ----------
 
+// Messages -> Map of chat -> its messages, in time order
+function chatsOf(messages) {
+  const chats = new Map();
+  for (const m of messages || []) chats.has(m.chat) ? chats.get(m.chat).push(m) : chats.set(m.chat, [m]);
+  return chats;
+}
+
 // One chat -> its alerts (a stranger grooming, bullying, distress). They stay as a backup when the AI does not answer.
+// hits: the words behind the grooming and insult alerts, [{ message, word, topic, level }], for buildBeforeAI.
 function chatAlerts(chat, msgs, g) {
   const others = msgs.filter(m => !m.fromChild);
   const senders = [...new Set(others.map(m => m.from))];
-  const alerts = [];
+  const alerts = [], found = [];
 
   // A stranger: grooming signs from one person in a private chat
   if (senders.length === 1) {
@@ -116,6 +112,8 @@ function chatAlerts(chat, msgs, g) {
     const strong = signs.some(s => s.strong);
     // weak signs only: worth a look (yellow) if one of them probes (age, another app); a gift and a compliment alone are just family
     if (strong || (signs.length >= 2 && signs.some(s => s.key === "age" || s.key === "move"))) {
+      hits.forEach(h => h.signs.forEach(s => has(h.m.text, s.words).forEach(word =>
+        found.push({ message: h.m, word, topic: "stranger", level: s.strong ? "red" : "yellow" }))));
       const first = msgs.indexOf(hits.find(h => h.signs.length).m);
       // the worst message: the one with the strongest sign (GROOMING is in order of danger)
       const top = hits.filter(h => h.signs.length)
@@ -142,6 +140,8 @@ function chatAlerts(chat, msgs, g) {
   // Bullying: insults or leaving the child out, from others
   const hurt = others.filter(m => has(m.text, INSULTS).length || EXCLUDED.test(m.text));
   if (hurt.length) {
+    hurt.forEach(m => [...has(m.text, INSULTS), ...(m.text.match(EXCLUDED)?.slice(0, 1) || [])].forEach(word =>
+      found.push({ message: m, word, topic: "bullying", level: "yellow" })));
     const upset = msgs.slice(msgs.indexOf(hurt[0])).find(m => m.fromChild && UPSET.some(w => m.text.includes(w)));
     const bullies = [...new Set(hurt.map(m => m.from))];
     const top = [...hurt].sort((a, b) => has(b.text, INSULTS).length - has(a.text, INSULTS).length)[0];
@@ -169,7 +169,7 @@ function chatAlerts(chat, msgs, g) {
       from: sad[0].fromChild ? g.name : sad[0].from, why: s.why, suggestion: s.say(g),
     });
   }
-  return { alerts };
+  return { alerts, hits: found };
 }
 
 // ---------- Searches ----------
@@ -281,16 +281,6 @@ function usageAlerts(parsed, g, limit) {
   return { alerts, avg };
 }
 
-// ---------- Topics ----------
-
-// YouTube: from the titles. TikTok and Instagram have no titles, so the searches stand in for what was watched.
-function topicsOf(parsed) {
-  const fromTitles = lib.summarizeTopics(parsed.watched);
-  const topics = fromTitles.length ? fromTitles
-    : lib.summarizeTopics((parsed.searches || []).map(s => ({ title: s.text })));
-  return topics.map(t => ({ name: t.name, percent: t.percent, level: t.level, ...(TOPIC_INFO[t.name] || TOPIC_INFO["אחר"]), examples: t.examples }));
-}
-
 // ---------- What goes to the AI ----------
 
 // A message that cannot hurt on its own: 2 words or fewer, or only emoji, with no digits, links or risk words
@@ -316,44 +306,38 @@ function messagesForAI(msgs, family) {
 
 // ---------- The whole week ----------
 
-// `review` (optional) gets the rules' message alerts and returns the ones to use: the app adds the AI's alerts there,
+// `review` (optional) gets the rules' alerts on messages, comments and searches and returns the ones to use: the app adds the AI's alerts there,
 // so the score, the areas and the summary count them by the same formulas. Without it, only the rules.
 function analyzeWeek(parsed, review = alerts => alerts) {
   const g = forms(parsed.child);
   const limit = parsed.settings?.screenTimeLimitMin || defaultLimit(parsed.child?.age);
 
   // messages, one chat at a time, in time order
-  const chats = new Map();
-  (parsed.messages || []).forEach(m => chats.set(m.chat, [...(chats.get(m.chat) || []), m]));
   const family = (parsed.settings?.family || []).map(f => f.toLowerCase());
   const forAIChats = [];
   const ruleAlerts = [];
-  for (const [chat, msgs] of chats) {
+  for (const [chat, msgs] of chatsOf(parsed.messages)) {
     ruleAlerts.push(...chatAlerts(chat, msgs, g).alerts);
     const messages = messagesForAI(msgs, family);
     if (messages.length) forAIChats.push({ chat, messages });
   }
 
-  const messageAlerts = review(ruleAlerts);
-
   const rated = rateSearches(parsed.searches);
   const usage = usageAlerts(parsed, g, limit);
   const searchAlertList = searchAlerts(rated, g);
   const comments = parsed.comments || [];
-  const all = [...messageAlerts, ...commentAlerts(comments, searchAlertList, g), ...searchAlertList, ...usage.alerts]
+  const reviewed = review([...ruleAlerts, ...commentAlerts(comments, searchAlertList, g), ...searchAlertList]);
+  const messageAlerts = reviewed.filter(a => a.type === "message");
+  const contentAlerts = reviewed.filter(a => a.type !== "message"); // search, comment, and from the AI also video
+  const all = [...messageAlerts, ...contentAlerts, ...usage.alerts]
     .sort((a, b) => RANK[a.level] - RANK[b.level] || TYPE_RANK[a.type] - TYPE_RANK[b.type] || topicRank(a.topic) - topicRank(b.topic));
 
-  // a topic turns red when its searches got a red alert (3 diet searches, a deadly challenge)
-  const RED_TOPIC = { diet: "דיאטות ודימוי גוף", challenge: "אתגרים ותוכן מפחיד", scary: "אתגרים ותוכן מפחיד" };
-  const redNames = all.filter(a => a.type === "search" && a.level === "red").map(a => RED_TOPIC[a.topic]);
-  const topics = topicsOf(parsed).map(t => (redNames.includes(t.name) ? { ...t, level: "red" } : t));
   const level = type => worst(all.filter(a => a.type === type).map(a => a.level));
   const score = l => (l === "red" ? 85 : l === "yellow" ? 50 : 10);
-  const yellowTopics = topics.filter(t => t.level !== "green").reduce((n, t) => n + t.percent, 0);
-  const contentLevel = worst([level("search"), level("comment")]); // what the child sought and wrote
+  const contentLevel = worst(contentAlerts.map(a => a.level)); // what the child sought, wrote and (by the AI) watched
   const areas = {
     messages: clamp(score(level("message")) + 5 * Math.max(0, messageAlerts.filter(a => a.level === "red").length - 1)),
-    content: contentLevel === "green" ? clamp(10 + yellowTopics) : clamp(score(contentLevel) + 5 * Math.max(0, all.filter(a => a.type === "search" || a.type === "comment").length - 1)),
+    content: contentLevel === "green" ? 10 : clamp(score(contentLevel) + 5 * Math.max(0, contentAlerts.length - 1)),
     sleep: clamp(10 + parsed.stats.nightPercent * 4),
     screenTime: usage.avg <= limit ? clamp((usage.avg / limit) * 40) : clamp(50 + (usage.avg / limit - 1) * 100),
   };
@@ -367,13 +351,13 @@ function analyzeWeek(parsed, review = alerts => alerts) {
     : all[0].level === "red" ? `יש השבוע דברים שדורשים תשומת לב: ${list(shorts)}.`
     : `רוב השבוע תקין, אבל כדאי לשים לב ל${list(shorts)}.`;
 
-  // searches the word lists know nothing about: neither risky nor in a known topic
-  const unknownSearches = rated.filter(s => s.level === "green" && lib.classifyTitle(s.text).name === "אחר").map(s => s.text);
+  // searches with no risky word: the AI may see in them what the word lists miss
+  const unknownSearches = rated.filter(s => s.level === "green").map(s => s.text);
   const aiComments = comments.map(c => c.text).filter(t => !isHarmless(t));
   return {
     summary,
     safetyScore,
-    topics,
+    topics: [], // content is not sorted into topics for now; the report shows an empty state
     searches: rated.slice(0, 14).map(({ text, count, level: l }) => ({ text, count, level: l })),
     alerts: all.slice(0, 4).map(({ short, ...a }) => a), // topic stays: trends.js counts it across weeks
     patterns: lib.patternsOf(parsed), // most watched authors, contacts, longest session, nights
@@ -392,4 +376,81 @@ function analyzeWeek(parsed, review = alerts => alerts) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { analyzeWeek, defaultLimit };
+// ---------- The full AI payload: beforeAI ----------
+
+// Is there anything to read in a video or a like, besides a link? (A risky word is found only in a title, so an entry with a
+// warning is always readable.) The numbers in the report come from `stats`, not from here, so they do not change.
+const isReadable = e => [e?.title, e?.text, e?.author].some(v => typeof v === "string" && v.replace(/https?:\/\/\S+/g, "").trim());
+
+// Each app's sections, named close to its own export. Listed one by one, so nothing else can slip in: TikTok's Profile and
+// Login History (IP addresses, devices), the child's name and the numbers (stats) never do.
+// `sections` says where each kind of item is, for the warnings.
+const BEFORE_AI = {
+  youtube: {
+    sections: { watched: "watchHistory", searches: "searchHistory" },
+    build: p => ({ watchHistory: lib.groupYouTubeWatched(p.watched), searchHistory: lib.groupYouTubeSearches(p.searches) }),
+  },
+  instagram: {
+    // The parser joins posts_viewed with videos_watched, and the word, account and hashtag searches
+    sections: { watched: "watched", searches: "searches", comments: "comments", messages: "messages" },
+    build: p => ({
+      watched: lib.groupByAuthor(p.watched), searches: lib.groupInstagramSearches(p.searches),
+      likes: p.likes || [], comments: p.comments || [], messages: p.messages || [],
+    }),
+  },
+  tiktok: {
+    sections: { watched: "Activity.VideoList", searches: "Activity.SearchList", comments: "Comment", messages: "Direct Messages" },
+    build: p => ({
+      // TikTok gives videos and likes with no title, and the AI cannot open a link: only entries with something to read go
+      Activity: {
+        VideoList: lib.groupByLink((p.watched || []).filter(isReadable)),
+        SearchList: lib.groupTikTokSearches(p.searches),
+        ItemFavoriteList: lib.groupByLink((p.likes || []).filter(isReadable)),
+      },
+      Comment: p.comments || [], "Direct Messages": p.messages || [], // as they are: same order, same fields
+    }),
+  },
+};
+
+// Every risky word in every item, before any grouping: [{ section, text, word, topic, level, count }], and for a message
+// also its chat and sender. count: how many items of the section have this exact text (from this sender, in this chat).
+function riskWarningsOf(parsed, sections) {
+  const warnings = new Map();
+  const add = (section, text, risks, where = {}) => {
+    const seen = new Set(); // a word that two lists know counts once per item
+    for (const { word, topic, level } of risks) {
+      if (seen.has(topic + "|" + word)) continue;
+      seen.add(topic + "|" + word);
+      const id = JSON.stringify([section, where, text, topic, word]);
+      if (warnings.has(id)) warnings.get(id).count++;
+      else warnings.set(id, { section, ...where, text, word, topic, level, count: 1 });
+    }
+  };
+  (parsed.watched || []).forEach(v => add(sections.watched, v.title, lib.findRisks(v.title)));
+  (parsed.searches || []).forEach(s => add(sections.searches, s.text, lib.findRisks(s.text)));
+  (parsed.comments || []).forEach(c => add(sections.comments, c.text, lib.findRisks(c.text)));
+  // messages: the general list on every message, and the words behind this chat's grooming and insult alerts
+  for (const [chat, msgs] of chatsOf(parsed.messages)) {
+    const { hits } = chatAlerts(chat, msgs, forms(parsed.child));
+    msgs.forEach(m => add(sections.messages, m.text, [...lib.findRisks(m.text), ...hits.filter(h => h.message === m)], { chat, from: m.from }));
+  }
+  return [...warnings.values()];
+}
+
+// One parsed export (contract 1, one app) -> what the AI should read: every readable entry as the parser gave it, grouped as
+// { count, items } where grouping.js has a rule, and the risky words already found.
+// Real names are still in it: they must be replaced (anonymize.service.js) before it goes to OpenAI.
+// Kept out of analyzeWeek's result on purpose: the app saves that result as the report, and the messages do not belong there.
+function buildBeforeAI(parsed) {
+  const app = BEFORE_AI[parsed.platform];
+  if (!app) throw new Error(`buildBeforeAI: unknown platform "${parsed.platform}"`);
+  return {
+    platform: parsed.platform,
+    child: { age: parsed.child?.age ?? null, gender: parsed.child?.gender ?? null },
+    range: parsed.range ?? null,
+    ...app.build(parsed),
+    riskWarnings: riskWarningsOf(parsed, app.sections),
+  };
+}
+
+if (typeof module !== "undefined") module.exports = { analyzeWeek, buildBeforeAI, defaultLimit };

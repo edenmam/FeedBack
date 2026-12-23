@@ -20,7 +20,7 @@ const newId = () => Math.random().toString(36).slice(2, 10)
 // `kid` is the same child from before, if any: the new reports are compared with their saved ones.
 async function buildReports({ file, child, platform, kid, cloud }) {
   const build = async (period, fast) =>
-    analyzeExport({ file, child, platform, period, fast, saved: file ? await pastReports(kid, period, { cloud }) : [] })
+    analyzeExport({ file, child, platform, period, fast, kidId: cloud ? kid?.id : null, saved: file ? await pastReports(kid, period, { cloud }) : [] })
   const [week, month] = await Promise.all([build('week', false), build('month', true)])
   return { week, month }
 }

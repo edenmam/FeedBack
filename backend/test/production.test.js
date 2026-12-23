@@ -10,10 +10,13 @@ const os = require("node:os");
 const path = require("node:path");
 
 const ROOT = path.join(__dirname, "..", "..");
-const body = fs.readFileSync(path.join(ROOT, "docs", "parsed-example.json"), "utf8");
+const beforeAI = require(path.join(ROOT, "parsers", "analyze.js")).buildBeforeAI(require(path.join(ROOT, "docs", "parsed-example.json")));
+const body = JSON.stringify({ beforeAI, period: "week" });
 const key = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const otherKey = generateKeyPairSync("ec", { namedCurve: "P-256" });
 const children = [];
+let kidsFail = false, sentToAI = [];
+const KIDS = { a: [{ id: "kid-a", child: { name: "שירה כהן" } }, { id: "kid-a2", child: { name: "יואב" } }], b: [{ id: "kid-b", child: { name: "תמר" } }] };
 let supabase, supabaseUrl, appDir;
 
 const listen = (s) => new Promise((r) => s.listen(0, () => r(s.address().port)));
@@ -46,8 +49,8 @@ function token(sub, { privateKey = key.privateKey, exp = Math.floor(Date.now() /
   const data = `${b64({ alg: "ES256", kid: "test", typ: "JWT" })}.${b64({ sub, exp, iss: `${supabaseUrl}/auth/v1`, aud: "authenticated", role: "authenticated" })}`;
   return `${data}.${sign("sha256", Buffer.from(data), { key: privateKey, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 }
-const analyze = (base, jwt) =>
-  fetch(`${base}/api/analyze`, { method: "POST", headers: { "Content-Type": "application/json", ...(jwt && { Authorization: `Bearer ${jwt}` }) }, body });
+const analyze = (base, jwt, body_ = body) =>
+  fetch(`${base}/api/analyze`, { method: "POST", headers: { "Content-Type": "application/json", ...(jwt && { Authorization: `Bearer ${jwt}` }) }, body: body_ });
 
 test.before(async () => {
   appDir = fs.mkdtempSync(path.join(os.tmpdir(), "feedback-app-"));
@@ -55,6 +58,20 @@ test.before(async () => {
   fs.writeFileSync(path.join(appDir, "index.html"), "<title>the new app</title>");
   fs.writeFileSync(path.join(appDir, "assets", "index-abc.js"), "1");
   supabase = http.createServer((req, res) => {
+    if (req.url.startsWith("/rest/v1/kids")) { // Row Level Security: only the rows of the parent in the token
+      const { sub } = JSON.parse(Buffer.from(req.headers.authorization.split(".")[1], "base64url"));
+      res.writeHead(kidsFail ? 500 : 200, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify(kidsFail ? { message: "down" } : KIDS[sub] ?? []));
+    }
+    if (req.url.startsWith("/openai/")) { // a stand-in for OpenAI: keeps what it was sent, answers an empty report
+      let sent = "";
+      req.on("data", (c) => (sent += c));
+      return req.on("end", () => {
+        sentToAI.push(JSON.parse(JSON.parse(sent).messages[1].content));
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ summary: "child1, child2", safetyScore: 90, topics: [], searches: [], alerts: [], areas: {} }) } }] }));
+      });
+    }
     res.writeHead(req.url.endsWith("/jwks.json") ? 200 : 404, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ keys: [{ ...key.publicKey.export({ format: "jwk" }), kid: "test", alg: "ES256", use: "sig" }] }));
   });
@@ -91,4 +108,27 @@ test("the AI needs a valid login, and stops at the parent's daily limit", async 
   assert.equal((await analyze(base, token("a"))).status, 200);
   assert.equal((await analyze(base, token("a"))).status, 429);
   assert.equal((await analyze(base, token("b"))).status, 200);
+});
+
+test("kidId: only the parent's own children are read, and all their names are hidden", async () => {
+  const base = await start({ SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test", OPENAI_API_KEY: "sk-test-not-real", OPENAI_BASE_URL: `${supabaseUrl}/openai` });
+  const ask = async (parent, over) => {
+    sentToAI = [];
+    const texts = ["שירה ויואב באו", "תמר באה"].map((text) => ({ text }));
+    const r = await analyze(base, token(parent), JSON.stringify({ beforeAI: { platform: "tiktok", Comment: texts }, ...over }));
+    return { status: r.status, sent: sentToAI[0]?.Comment.map((c) => c.text), summary: (await r.json()).summary };
+  };
+  // the parent's own child: their name and the sibling's name are hidden, and come back
+  assert.deepEqual(await ask("a", { kidId: "kid-a" }), { status: 200, sent: ["child1 וchild2 באו", "תמר באה"], summary: "שירה כהן, יואב" });
+  // another parent's child: not found, so that name is neither read nor returned; the parent's own children are still hidden
+  const other = await ask("a", { kidId: "kid-b" });
+  assert.equal(other.status, 200);
+  assert.deepEqual(other.sent, ["child2 וchild3 באו", "תמר באה"]);
+  assert.doesNotMatch(other.summary, /תמר/);
+  // a new child, not saved yet: the name typed in the form is hidden
+  assert.deepEqual((await ask("new", { childName: "תמר" })).sent, ["שירה ויואב באו", "child1 באה"]);
+  // the names cannot be read: nothing is sent to the AI
+  kidsFail = true;
+  assert.deepEqual(await ask("a", { kidId: "kid-a" }), { status: 502, sent: undefined, summary: undefined });
+  kidsFail = false;
 });

@@ -1,55 +1,65 @@
-// Run: npm test (from the repo root). The server's real rules run on the request, so a change there shows here.
+// Run: npm test (from the repo root). The server's real code runs on the request, so a change there shows here.
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import test from 'node:test'
-import { buildRequests, mergeAlerts, readAnswer } from './aiAlerts.js'
+import { buildRequest, mergeAlerts, readAnswer } from './aiAlerts.js'
 
 const require = createRequire(import.meta.url)
-const { analyzeWeek } = require('../../../parsers/analyze.js')
+const { analyzeWeek, buildBeforeAI } = require('../../../parsers/analyze.js')
 const { buildAIInput } = require('../../../backend/src/services/analyze.service.js')
 const { applyRules } = require('../../../backend/src/services/rules.service.js')
 const example = require('../../../docs/report-example.json')
 const week = () => structuredClone(require('../../../docs/parsed-example.json'))
 
-const msg = (chat, from, text, fromChild = false) => ({ time: '2026-12-05T16:00:00', chat, from, fromChild, text })
+const time = '2026-12-05T16:00:00'
+const msg = (chat, from, text, fromChild = false) => ({ time, chat, from, fromChild, text })
 const withMessages = (...messages) => ({ ...week(), messages })
-const requests = (parsed) => buildRequests(parsed, analyzeWeek(parsed).forAI)
-const request = (parsed) => requests(parsed)[0]
 const alert = (over) => ({ level: 'red', type: 'message', title: 'כותרת', detail: 'פירוט', quote: null, highlight: [], from: null, suggestion: null, ...over })
+const read = (parsed, ...alerts) => readAnswer({ alerts: alerts.map(alert) }, buildBeforeAI(parsed)).alerts
 const report = (parsed, ai) => analyzeWeek(parsed, (rules) => mergeAlerts(rules, ai))
+const youtube = (titles, searches = []) => ({ ...week(), platform: 'youtube', messages: [], comments: [], watched: titles.map((title) => ({ time, title, link: null, author: 'a' })), searches: searches.map((text) => ({ time, text })) })
 
-test('the request has no names of senders, chats or the child, no videos and no searches', () => {
-  const parsed = withMessages(msg('דנה כהן', 'דנה כהן', 'רוצה לבוא אליי היום אחרי הצהריים?'))
-  const { body } = request(parsed)
-  const sent = JSON.stringify(body)
-  for (const s of ['דנה', 'שירה', 'tiktokv', 'watched']) assert.ok(!sent.includes(s), s)
-  assert.deepEqual(body.searches, [])
-  assert.equal(body.messages[0].from, 'איש קשר 1')
-  assert.equal(body.messages[0].chat, 'שיחה 1')
+test('one request: beforeAI as it is, with the real usernames for the server to hide, and no numbers', () => {
+  const beforeAI = buildBeforeAI(withMessages(msg('dana', 'dana', 'חחח')))
+  const body = buildRequest(beforeAI, { period: 'week', kidId: 'k1', childName: 'שירה' })
+  assert.deepEqual(body, { beforeAI, period: 'week', kidId: 'k1', childName: 'שירה' })
+  assert.equal(body.beforeAI['Direct Messages'][0].from, 'dana')
+  assert.equal(JSON.stringify(body).includes('"stats"'), false)
 })
 
-test('no messages worth reading: nothing to send', () => {
-  assert.deepEqual(requests(withMessages()), [])
-  assert.deepEqual(requests(withMessages(msg('דנה', 'דנה', 'חחח'))), [])
+test('an export with no text at all (TikTok links only) sends nothing', () => {
+  assert.equal(buildRequest(buildBeforeAI({ ...week(), messages: [], searches: [], comments: [] })), null)
+  assert.notEqual(buildRequest(buildBeforeAI(youtube(['a title']))), null)
 })
 
-test('the names come back in the answer, also with more than nine people', () => {
-  const parsed = withMessages(...Array.from({ length: 11 }, (_, i) => msg('class', `user${i + 1}`, `הודעה ארוכה מספיק מספר ${i + 1}`)))
-  const [a] = readAnswer({ alerts: [alert({ from: 'איש קשר 11', detail: 'איש קשר 11 כתב בקבוצה 1.', quote: 'הודעה ארוכה מספיק מספר 11' })] }, request(parsed))
-  assert.equal(a.from, 'user11')
-  assert.equal(a.detail, 'user11 כתב בclass.')
+test('alerts about messages, searches, video titles and comments are all taken, by where the quote is', () => {
+  const tiktok = { ...withMessages(msg('dan', 'dan', 'אף אחד לא צריך לדעת'), msg('dan', 'me', 'אני עצובה מאוד', true)), searches: [{ time, text: 'איך לברוח מהבית' }], comments: [{ time, text: 'בא לי להיעלם' }] }
+  const got = read(tiktok,
+    { from: 'dan', quote: 'אף אחד לא צריך לדעת' },
+    { quote: 'אני עצובה מאוד' }, // the child's own message
+    { type: 'search', quote: 'איך לברוח מהבית' },
+    { type: 'message', quote: 'בא לי להיעלם' }) // the prompt has no type for comments
+  assert.deepEqual(got.map((a) => [a.type, a.from, a.quote]), [
+    ['message', 'dan', 'אף אחד לא צריך לדעת'], ['message', null, 'אני עצובה מאוד'], ['search', null, 'איך לברוח מהבית'], ['comment', null, 'בא לי להיעלם']])
+  const [video] = read(youtube(['how to make slime at home', 'how to make a vape at home']), { type: 'search', quote: 'how to make a vape at home', highlight: ['vape', 'nothing'] })
+  assert.deepEqual([video.type, video.quote, video.highlight, video.topic], ['video', 'how to make a vape at home', ['vape'], 'drugs'])
+  const instagram = { ...tiktok, platform: 'instagram' }
+  assert.deepEqual(read(instagram, { type: 'search', quote: 'איך לברוח מהבית' }, { quote: 'בא לי להיעלם' }).map((a) => a.type), ['search', 'comment'])
 })
 
-test('only message alerts about the messages that were sent are used', () => {
-  const r = request(withMessages(msg('dan', 'dan', 'משפט שלם שנשלח לילדה')))
-  const read = (over) => readAnswer({ alerts: [alert(over)] }, r)
-  assert.equal(read({ from: 'איש קשר 1', type: 'search' }).length, 0)
-  assert.equal(read({ from: 'איש קשר 1', level: 'green' }).length, 0)
-  assert.equal(read({ from: 'איש קשר 7' }).length, 0)
-  assert.equal(read({ from: null, quote: 'משהו שהילדה לא כתבה' }).length, 0)
-  assert.equal(read({ from: 'איש קשר 1', quote: 'ציטוט שלא היה', highlight: ['ציטוט'] })[0].quote, null) // kept, without the quote
-  assert.equal(readAnswer(example, r).length, 0) // the mock answer
-  assert.equal(readAnswer({}, r).length, 0)
+test('an alert that points at nothing in the export is dropped', () => {
+  const parsed = { ...withMessages(msg('dan', 'dan', 'משפט שלם שנשלח לילדה')), searches: [{ time, text: 'סליים' }] }
+  const one = (over) => read(parsed, over).length
+  assert.equal(one({ from: 'dan', level: 'green' }), 0)
+  assert.equal(one({ from: 'stranger' }), 0)
+  assert.equal(one({ quote: 'משהו שהילדה לא כתבה' }), 0)
+  assert.equal(one({ type: 'search', quote: 'חיפוש שלא היה' }), 0)
+  assert.equal(one({ type: 'search', quote: null }), 0)
+  assert.equal(one({ type: 'night' }), 0) // numbers
+  assert.equal(one({ type: 'limit' }), 0)
+  assert.equal(read(parsed, { from: 'dan', quote: 'ציטוט שלא היה', highlight: ['ציטוט'] })[0].quote, null) // kept, without the quote
+  assert.equal(readAnswer(example, buildBeforeAI(parsed)).alerts.length, 0) // the mock answer
+  for (const bad of [{}, null, { alerts: 'x' }, { alerts: [null, 1, {}] }]) assert.deepEqual(readAnswer(bad, buildBeforeAI(parsed)), { alerts: [], summary: null })
 })
 
 test('without AI alerts the report is exactly the local analysis', () => {
@@ -60,7 +70,7 @@ test('an alert the rules missed is added, and counts in the score, the areas and
   const parsed = withMessages(msg('dan', 'dan', 'אף אחד לא צריך לדעת שאנחנו מדברים'))
   const before = analyzeWeek(parsed)
   assert.equal(before.alerts.filter((a) => a.type === 'message').length, 0)
-  const ai = readAnswer({ safetyScore: 1, summary: 'x', topics: [], alerts: [alert({ from: 'איש קשר 1', title: 'בקשה לשמור סוד' })] }, request(parsed))
+  const ai = readAnswer({ safetyScore: 1, summary: 'x', topics: ['x'], stats: { videos: 1 }, alerts: [alert({ from: 'dan', title: 'בקשה לשמור סוד' })] }, buildBeforeAI(parsed)).alerts
   const after = report(parsed, ai)
   assert.equal(after.alerts[0].from, 'dan')
   assert.equal(after.areas.messages, 85)
@@ -78,25 +88,40 @@ test('the AI can raise a rule alert but not lower or repeat it', () => {
   assert.deepEqual(mergeAlerts([rule], []), [rule])
 })
 
-test('the sample week through the server\'s own rules does not repeat the alerts already in the report', () => {
-  const alerts = requests(week()).flatMap((r) =>
-    readAnswer(applyRules({ alerts: [], topics: [], searches: [], areas: {}, safetyScore: 90 }, buildAIInput(r.body)), r))
-  assert.deepEqual(report(week(), alerts).alerts, analyzeWeek(week()).alerts)
+test('an AI alert on a search or a video counts in the content area, not in the messages', () => {
+  const parsed = youtube(['a strange video'], ['איך לברוח מהבית'])
+  const before = analyzeWeek(parsed)
+  const after = report(parsed, read(parsed, { type: 'search', quote: 'a strange video', title: 'סרטון' }))
+  assert.equal(after.areas.content, 85)
+  assert.equal(after.areas.messages, before.areas.messages)
+  assert.ok(after.safetyScore < before.safetyScore)
+  assert.deepEqual(after.alerts.map((a) => a.type).slice(0, 1), ['video'])
 })
 
-test('chats the rules flagged go together, every other chat alone, at most 8 requests with every message once', () => {
-  const chats = (n) => Array.from({ length: n }, (_, i) => msg(`user${i}`, `user${i}`, `הודעה ארוכה מספיק מספר ${i}`))
-  const bad = (name) => msg(name, name, 'אל תספרי לאף אחד, זה סוד')
-  const texts = (parsed) => requests(parsed).map((r) => r.messages.map((m) => m.text))
-  assert.deepEqual(texts(withMessages(...chats(2), bad('x'), bad('y'))).map((t) => t.length), [2, 1, 1])
-  const many = texts(withMessages(...chats(20), bad('x')))
-  assert.equal(many.length, 8)
-  assert.equal(new Set(many.flat()).size, 21)
-  assert.equal(many.flat().length, 21)
+test('one alert for a topic the child searched, also when the AI quotes another search; a video on it is another alert', () => {
+  const rule = { level: 'yellow', type: 'search', topic: 'diet', from: null, title: 'rule', detail: '', quote: 'a', why: 'why' }
+  const ai = { level: 'yellow', type: 'search', topic: 'diet', from: null, title: 'ai', detail: '', quote: 'b' }
+  assert.deepEqual(mergeAlerts([rule], [ai]), [rule])
+  assert.deepEqual(mergeAlerts([rule], [{ ...ai, type: 'comment' }]), [rule])
+  assert.equal(mergeAlerts([rule], [{ ...ai, level: 'red' }])[0].title, 'ai')
+  assert.equal(mergeAlerts([rule], [{ ...ai, type: 'video' }]).length, 2)
+  assert.equal(mergeAlerts([rule], [{ ...ai, topic: null }]).length, 2) // the word list does not know it: a new matter
 })
 
-test('the same chat makes the same request in the week and in the month', () => {
-  const parsed = withMessages(msg('dan', 'dan', 'משפט שלם שנשלח לילדה'))
-  const month = { ...parsed, range: { from: '2026-11-10', to: '2026-12-09' }, stats: { ...parsed.stats, videos: 9000 } }
-  assert.deepEqual(request(month).body, request(parsed).body)
+test('the sample week through the server\'s own code does not repeat the alerts already in the report', () => {
+  const beforeAI = buildBeforeAI(week())
+  const { input, restore } = buildAIInput({ beforeAI, period: 'week' }, { child: 'שירה' })
+  const alerts = readAnswer(restore(applyRules({ alerts: [], topics: [], searches: [], areas: {}, safetyScore: 90 }, input)), beforeAI).alerts
+  assert.ok(alerts.length > 0)
+  const mine = analyzeWeek(week()).alerts, merged = report(week(), alerts).alerts
+  assert.deepEqual(merged.map((a) => [a.type, a.from, a.topic]), mine.map((a) => [a.type, a.from, a.topic]))
+})
+
+test("the AI's summary is read as text, and changes nothing in the analysis", () => {
+  const b = buildBeforeAI(week())
+  const summaryOf = (summary) => readAnswer({ summary, alerts: [], safetyScore: 1, stats: { videos: 1 } }, b).summary
+  assert.equal(summaryOf('  שישה חיפושים\n על דיאטה '), 'שישה חיפושים על דיאטה')
+  for (const none of [undefined, null, '', ' … ', 7, {}]) assert.equal(summaryOf(none), null)
+  assert.equal(summaryOf('א'.repeat(5000)).length, 600)
+  assert.deepEqual(report(week(), readAnswer({ summary: 'x', safetyScore: 1, stats: { videos: 1 } }, b).alerts), analyzeWeek(week()))
 })

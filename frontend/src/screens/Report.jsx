@@ -128,7 +128,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
     { v: hours.toFixed(1), k: 'שעות צפייה', sub: goal ? `${hours > goal ? 'מעל היעד' : 'מתחת ליעד'} של ${goal.toFixed(1)} שעות` : P.inThe, share: goal ? hours / goal : hours / (2 * days), color: goal && hours > goal ? '#ef4444' : '#6366f1' },
     topics.length
       ? { v: `${split.green + split.yellow}%`, k: 'תוכן תקין', sub: 'טוב + לשים לב', share: (split.green + split.yellow) / 100, color: '#10b981' }
-      : { v: '–', k: 'תוכן תקין', sub: 'אין עדיין נושאים', share: 0, color: '#10b981' },
+      : { v: '–', k: 'תוכן תקין', sub: 'אין כרגע חלוקה לנושאים', share: 0, color: '#10b981' },
     { v: `${st.nightPercent ?? 0}%`, k: 'צפייה בלילה', sub: 'מכל הצפייה', share: (st.nightPercent ?? 0) / 100, color: (st.nightPercent ?? 0) >= 10 ? '#ef4444' : '#6366f1' },
     { v: suspicious, k: suspicious === 1 ? 'הודעה חשודה' : 'הודעות חשודות', sub: st.messages ? `מתוך ${st.messages} הודעות` : '', share: st.messages ? suspicious / st.messages : suspicious ? 0.1 : 0, color: suspicious ? '#ef4444' : '#10b981' },
   ]
@@ -192,14 +192,14 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <p className="mt-2 text-sm text-sub">בקובץ הזה יש רק {days} ימים של צפייה. לדוח חודשי מלא מורידים מהאפליקציה לפחות חודש של נתונים.</p>
           )}
         </Page>
-        {/* messages were sent to the AI check: say how it went. Nothing sent = no note. */}
+        {/* the content was sent to the AI check: say how it went. Nothing sent = no note. */}
         {r.fromFile && r.ai && (
           <Page wide>
             <div role="note" className="mt-6 flex items-start gap-2.5 rounded-[14px] border border-[#fde3b0] bg-[#fff8eb] px-4 py-3 text-[15px] text-[#7c4a03]">
               <span aria-hidden="true">ℹ️</span>
-              <span>{r.ai === 'read' ? 'הדוח נבנה מהקובץ שהעליתם, וההודעות נבדקו גם בעזרת AI, בלי שמות השולחים.'
+              <span>{r.ai === 'read' ? 'הדוח נבנה מהקובץ שהעליתם, והתוכן שלו נבדק גם בעזרת AI, בלי שמות השולחים.'
                 : r.ai === 'part' ? 'הדוח נבנה מהקובץ שהעליתם. רק חלק מההודעות נבדקו גם בעזרת AI, בלי שמות השולחים.'
-                  : 'הדוח נבנה מהקובץ שהעליתם. בדיקת ההודעות בעזרת AI לא הייתה זמינה הפעם.'}</span>
+                  : 'הדוח נבנה מהקובץ שהעליתם. בדיקת התוכן בעזרת AI לא הייתה זמינה הפעם.'}</span>
             </div>
           </Page>
         )}
@@ -227,6 +227,13 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
                 ))}
               </div>
             </div>
+            {/* the AI's own words, apart from the summary and the numbers above, which are counted from the file */}
+            {r.aiSummary && (
+              <div className="card lg:col-span-12">
+                <CardTitle title="✨ סיכום ה-AI" sub="נכתב על ידי AI ועלול לטעות. זמני הצפייה והאחוזים בדוח נספרו מהקובץ עצמו, בלי AI." />
+                <p className="text-[15px] text-slate-700">{r.aiSummary}</p>
+              </div>
+            )}
             {/* this period vs. the one before; reports saved before this feature have no `compare` at all: show nothing */}
             {r.compare !== undefined && <div className="lg:col-span-12"><CompareCard report={r} P={P} /></div>}
           </div>
@@ -235,7 +242,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         {/* 2. content: the main part */}
         <Section kicker={`התוכן שנצפה ${P.this}`} title={`במה ${w.name} ${w.watched} ${P.this}`} as="h1"
           lead={noVideos ? 'בקובץ הזה אין צפיות בסרטונים, ולכן אין כאן נושאים לפי רמזור.'
-            : `${st.videos.toLocaleString('en-US')} סרטונים, לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך.`}>
+            : `${st.videos.toLocaleString('en-US')} סרטונים${topics.length ? ', לפי נושא ולפי רמזור. לוחצים על נושא כדי לקרוא למה הוא מסומן כך' : ` ${P.this}`}.`}>
           {noVideos ? (
             <div className="card">
               <EmptyState size="lg" title={`לא מצאנו צפיות ${P.this}`} action="להעלות קובץ חדש" onAction={onNew}>
@@ -248,8 +255,9 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <div className="card lg:col-span-7">
               <CardTitle title="חלוקה לפי נושאים" sub={topics.length ? 'טבעת פנימית: נושא · טבעת חיצונית: רמזור' : ''} />
               {!topics.length ? (
-                <EmptyState title="עוד אין נושאים">
-                  {r.platform === 'youtube' ? 'לא הצלחנו לשייך את הסרטונים לנושאים.' : 'הנושאים מחושבים מהחיפושים, ולא היו חיפושים בקובץ הזה.'}
+                <EmptyState title="אין כרגע חלוקה לנושאים">
+                  {searches.length ? 'הסרטונים והחיפושים לא מחולקים כרגע לנושאים. את החיפושים עצמם אפשר לראות בכרטיס החיפושים.'
+                    : `הסרטונים לא מחולקים כרגע לנושאים. חיפושים לא היו ${P.this}.`}
                 </EmptyState>
               ) : (<>
               <div className="grid items-center gap-5 sm:grid-cols-2">
