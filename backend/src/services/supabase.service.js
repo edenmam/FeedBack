@@ -5,6 +5,8 @@
 // Only the scheduled reminders (reminder.service.js) use asAdmin, which needs SUPABASE_SERVICE_ROLE_KEY.
 // Settings: SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the root .env (see .env.example).
 // Install once: cd backend && npm install
+const { createHash } = require('node:crypto')
+const { createClient } = require('@supabase/supabase-js')
 const { verifyAuth, createContextClient, createAdminClient } = require('@supabase/server/core')
 
 const configured = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY)
@@ -23,6 +25,16 @@ const asParent = (auth) => createContextClient({ auth: { token: auth.token, keyN
 function asAdmin() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
   return process.env.SUPABASE_URL && key ? createAdminClient({ env: { secretKeys: { default: key } } }) : null
+}
+
+// The parent's AI agent has no login, only the secret of an upload link (supabase/schema.sql), in the X-Agent-Link header.
+// -> { id } to count its requests by, or null when there is no such link now. The secret is never logged or kept.
+async function agentLink(req) {
+  const token = req.headers['x-agent-link']
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token ?? '')) return null
+  const db = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false, autoRefreshToken: false } })
+  const { data, error } = await db.rpc('agent_link_child', { token })
+  return error || !data ? null : { id: `link:${createHash('sha256').update(token).digest('hex')}` }
 }
 
 // The children of the logged-in parent, each with their latest weekly and monthly report:
@@ -57,4 +69,4 @@ async function listReports(db, { kid, period = 'week', limit = 12 }) {
   return data
 }
 
-module.exports = { login, asParent, asAdmin, listKids, listReports, configured }
+module.exports = { login, agentLink, asParent, asAdmin, listKids, listReports, configured }
