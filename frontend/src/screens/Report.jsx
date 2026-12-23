@@ -178,7 +178,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
           <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
             <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
             <div className="flex flex-wrap gap-2">
-              {loggedIn && <Button aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 תזכורת במייל</Button>}
+              {loggedIn && <Button variant="ghost" aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 תזכורת במייל</Button>}
               <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
               <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
             </div>
