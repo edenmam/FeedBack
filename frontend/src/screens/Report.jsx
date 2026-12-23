@@ -183,7 +183,7 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
             <div className="flex flex-wrap gap-1.5 sm:gap-2">
               <Button variant="ghost" className={SMALL} onClick={share}>📤 שיתוף</Button>
               <Button variant="ghost" className={SMALL} onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
-              {loggedIn && <Button variant="ghost" className={SMALL} aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 לקבלת תזכורת שבועית</Button>}
+              {loggedIn && <Button variant="ghost" className={SMALL} aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 הזכירו לי</Button>}
             </div>
           </div>
           {loggedIn && <ReminderDialog open={reminder} onClose={() => setReminder(false)} />}
