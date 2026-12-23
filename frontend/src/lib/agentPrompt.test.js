@@ -26,11 +26,11 @@ test('the WhatsApp link goes to the agent, carries the whole message and stays u
   }
 })
 
-test('with an upload link the agent uploads the files itself, and never sends them to the parent', () => {
+test('with an upload link the agent uploads the files itself, knows who gets them, and may ask first or send them to the parent', () => {
   for (const text of withLink) {
-    assert.ok(text.includes(`\n${uploadLink}\nאם אפליקציה אחת`))
-    for (const part of ['העלו את כולם יחד', 'הקישור סודי', "בלי סיסמאות בצ'אט", 'מחקו את פרטי הכניסה']) assert.ok(text.includes(part), part)
-    for (const part of ['שלחו לי', 'כשקובץ מוכן']) assert.ok(!text.includes(part), part)
+    assert.ok(text.includes(`\n${uploadLink}\nחכו עד שכתוב שהדוח נשמר.`))
+    for (const part of ['ומעלים רק לקישור של FeedBack שלמטה. אל תקראו הודעות', 'FeedBack הוא האתר שבחרתי', 'שאלו אותי לפני ההעלאה', 'שלחו לי את הקבצים כאן', 'כולם יחד', 'הקישור סודי', "בלי סיסמאות בצ'אט", 'מחקו את פרטי הכניסה']) assert.ok(text.includes(part), part)
+    for (const part of ['- רק עמודי ההורדה הרשמיים', 'כשקובץ מוכן']) assert.ok(!text.includes(part), part)
   }
   assert.ok(withLink[1].includes('עד שהם מוכנים, והעלו אותם יחד לאותו קישור.'))
 })
@@ -38,6 +38,6 @@ test('with an upload link the agent uploads the files itself, and never sends th
 test('without an upload link nothing about it is in the message', () => {
   for (const text of both) {
     assert.ok(!text.includes('#agent') && !text.includes('הקישור סודי'))
-    assert.ok(text.includes('כשקובץ מוכן, שלחו לי אותו כאן'))
+    assert.ok(text.includes('- רק עמודי ההורדה הרשמיים.') && text.includes('כשקובץ מוכן, שלחו לי אותו כאן'))
   }
 })

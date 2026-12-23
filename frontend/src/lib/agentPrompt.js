@@ -24,17 +24,20 @@ const RULES = `היי! אני הורה, ואני צריך/ה עזרה בהורד
 
 const SEND_ME = RULES.slice(RULES.indexOf('כשקובץ מוכן'))
 
-// With a secret upload link (lib/agentLink.js) the agent brings the files to FeedBack itself, instead of sending them to the parent
-const uploadTo = (link) => `כשהקבצים מוכנים, הורידו אותם בעצמכם ואל תפתחו את ה-ZIP. כשכולם אצלכם, פתחו בדפדפן שלכם את הקישור הזה, העלו את כולם יחד, וחכו עד שכתוב שהדוח נשמר:
+// With a secret upload link (lib/agentLink.js) the agent brings the files to FeedBack itself, instead of sending them to the parent.
+// The message says openly who gets the files and that the parent chose it, and lets the agent ask first or send them to the parent instead.
+const ONLY_OFFICIAL = '- רק עמודי ההורדה הרשמיים.'
+const ONLY_FEEDBACK = '- מורידים רק מעמודי ההורדה הרשמיים, ומעלים רק לקישור של FeedBack שלמטה.'
+const uploadTo = (link) => `כשהקבצים מוכנים, הורידו אותם בעצמכם ואל תפתחו את ה-ZIP. FeedBack הוא האתר שבחרתי כדי להכין לי את הדוח. את הקישור הזה יצרתי בחשבון שלי שם, והוא מוסיף דוח רק לחשבון שלי. אני מאשר/ת להעלות אליו את הקבצים, כולם יחד:
 ${link}
-אם אפליקציה אחת לא מוכנה אחרי 3 ימים, העלו את השאר. הקישור סודי. אל תשלחו אותו או את הקבצים לאף אחד. בסוף מחקו את הקבצים אצלכם וכתבו לי שהדוח מוכן.`
+חכו עד שכתוב שהדוח נשמר. אם אתם לא בטוחים, שאלו אותי לפני ההעלאה, ואם אתם לא יכולים להעלות, שלחו לי את הקבצים כאן ואעלה אותם בעצמי. אם אפליקציה אחת לא מוכנה אחרי 3 ימים, העלו את השאר. הקישור סודי. אל תשלחו אותו או את הקבצים לאף אחד אחר. בסוף מחקו את הקבצים אצלכם וכתבו לי שהדוח מוכן.`
 
 const WEEKLY = `אחרי הפעם הראשונה, עשו את זה כל שבוע באופן אוטומטי, ביום ובשעה שאבחר: בקשו קבצים חדשים, בדקו פעם ביום עד שהם מוכנים, ושלחו לי. כשאכתוב "עצרו", בטלו ומחקו את פרטי הכניסה ששמרתם.`
 
 const ONCE = 'בסוף, מחקו את פרטי הכניסה ששמרתם.'
 
 export const agentPrompt = ({ weekly = false, uploadLink = null } = {}) => (uploadLink
-  ? [RULES.replace(SEND_ME, () => uploadTo(uploadLink)), weekly ? WEEKLY.replace('ושלחו לי', 'והעלו אותם יחד לאותו קישור') : ONCE]
+  ? [RULES.replace(ONLY_OFFICIAL, ONLY_FEEDBACK).replace(SEND_ME, () => uploadTo(uploadLink)), weekly ? WEEKLY.replace('ושלחו לי', 'והעלו אותם יחד לאותו קישור') : ONCE]
   : [RULES, weekly ? WEEKLY : ONCE]).join('\n\n')
 
 // Opens the WhatsApp chat with the agent, with the message already written. The parent only presses send.
