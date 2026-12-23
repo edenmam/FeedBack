@@ -1,11 +1,13 @@
-// This week (or month) vs. the one before it, from one export file: the file already holds weeks of history, so no
-// saved report is needed. Run the tests: node --test parsers
+// This week (or month) vs. the one before it. The one before comes from a report saved earlier, or from the same export
+// file when it goes back far enough. Run the tests: node --test parsers
 //
 // Input: any parser's output for twice the period (parseTikTok(file, child, 14) for a week, 60 for a month;
 // readExport(file, child, 14) in the app).
 // - periodBefore(wide, days): the period before, cut out of the file as its own contract 1, so the same analysis
 //   (analyze.js) can score it: the safety numbers of the period before are real, not sample
 // - comparePeriods(wide, days): viewing numbers of this period and the one before, side by side
+// - summaryOf(report): the few numbers of a finished report that a later one is compared with
+// - compareReports(report, saved, days, file): picks the period before, a saved report or the file, and puts both side by side
 // - safetyOf(report): the safety part of a report (contract 2), the same way for both periods
 // - compareWeeks(wide): the first version, kept for the tests: this week vs. last week with the change of each number
 
@@ -103,6 +105,45 @@ function safetyOf(report) {
   };
 }
 
+// A finished report (contract 2) -> its viewing and safety numbers: all a later report needs, without names or texts
+function summaryOf(report) {
+  const { from, to } = report.range;
+  const st = report.stats || {};
+  const listed = report.searches || [];
+  // Reports made before stats.searches existed: the list holds at most 14 different searches, so a full one may be cut
+  const searches = st.searches ?? report.compare?.cur?.searches ?? (listed.length < 14 ? listed.reduce((n, s) => n + (s.count || 1), 0) : null);
+  return {
+    platform: report.platform, from, to, days: daysBetween(from, to),
+    videos: st.videos || 0, minutes: st.minutes || 0, nightPercent: st.nightPercent || 0, searches, messages: st.messages || 0,
+    safety: safetyOf(report),
+  };
+}
+
+// The saved summary closest to the period right before this report, or null. Parents do not upload on the exact day, so
+// a week may be up to 2 days off and a month up to 5. Same app only: TikTok next to YouTube says nothing.
+function savedBefore(now, saved, days) {
+  const half = Math.ceil(days / 2); // less than half a period is too little to compare, like in a file
+  if (now.days < half) return null;
+  const ideal = addDays(now.to, -days);
+  const off = s => Math.abs(daysBetween(ideal, s.to) - 1);
+  return saved
+    .filter(s => s.platform === now.platform && s.days >= half && off(s) <= (days > 7 ? 5 : 2))
+    .sort((a, b) => off(a) - off(b) || a.to.localeCompare(b.to))[0] || null; // a tie: the earlier one, it does not overlap
+}
+
+// The report next to the period before -> { source, cur, prev, safety: { cur, prev } }, or null when there is none.
+// saved: summaries of this child's earlier reports (summaryOf). file: the same comparison made from the file, or null.
+// The saved report is used, unless the file covers the whole period before and the saved one is off by a day or has less.
+function compareReports(report, saved = [], days = 7, file = null) {
+  const now = summaryOf(report);
+  const before = savedBefore(now, saved, days);
+  const fileIsBetter = before && file?.prev.days === days && (before.to !== addDays(now.to, -days) || before.days < days);
+  if (!before || fileIsBetter) return file && { source: "file", ...file };
+  const { safety: curSafety, ...cur } = now;
+  const { safety: prevSafety, ...prev } = before;
+  return { source: "saved", cur, prev, safety: { cur: curSafety, prev: prevSafety } };
+}
+
 // This week vs. last week, each number with its change (the first version of this file)
 function compareWeeks(wide) {
   const end = wide.range.to;
@@ -119,4 +160,4 @@ function compareWeeks(wide) {
   return { thisWeek, lastWeek: hasPrev ? lastWeek : null, ...changes };
 }
 
-if (typeof module !== "undefined") module.exports = { compareWeeks, comparePeriods, periodBefore, safetyOf };
+if (typeof module !== "undefined") module.exports = { compareWeeks, comparePeriods, periodBefore, safetyOf, summaryOf, compareReports };

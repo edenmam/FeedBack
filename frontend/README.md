@@ -32,6 +32,7 @@ src/
   api/useReport.js      React Query hooks: useReport() for the report screen, useAnalyze() for the upload
   mocks/report.json     the mock report (copy of docs/report-example.json, see below)
   mocks/report-month.json  monthly fixture for the sample (made by sample-data/make-month-sample.js)
+  lib/pastReports.js    earlier reports as short summaries, to compare a new report with the week or month before
   lib/savedKids.js      the parent's children and their reports, kept in this browser (localStorage), never the file
   lib/report.js         labels, colours and small calculations shared by the report
   components/ui.jsx     header, buttons, titles, tags
