@@ -21,6 +21,9 @@ import { APPS, LEVEL_ORDER, PERIODS, colorTopics, fmtDate, level, levelSplit, wo
 import { trendsOf } from '../lib/parsers'
 import { weeklyTip } from '../lib/weeklyTip'
 
+// the buttons at the top of the report: about as tall as the weekly / monthly switch next to them
+const SMALL = '!min-h-10 !gap-1 !border !px-2.5 !text-[14px] sm:!px-4'
+
 const scoreWord = (s) => (s >= 70 ? ['טוב', '#10b981'] : s >= 45 ? ['בינוני', '#d97706'] : ['נמוך', '#ef4444'])
 
 function Section({ kicker, title, lead, children, as = 'h2' }) {
@@ -177,10 +180,10 @@ export default function Report({ kid, kids, period, onPeriod, onPick, onAddKid, 
         <Page wide>
           <div className="no-print mt-6 flex flex-wrap items-center justify-between gap-3">
             <PeriodSwitch period={period} onPeriod={onPeriod} canMonth={!!kid.reports?.month} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" onClick={share}>📤 שיתוף</Button>
-              <Button variant="ghost" onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
-              {loggedIn && <Button variant="ghost" aria-label="תזכורת שבועית במייל" aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 תזכורת</Button>}
+            <div className="flex flex-wrap gap-1.5 sm:gap-2">
+              <Button variant="ghost" className={SMALL} onClick={share}>📤 שיתוף</Button>
+              <Button variant="ghost" className={SMALL} onClick={() => window.print()}>📄 שמירה כ-PDF</Button>
+              {loggedIn && <Button variant="ghost" className={SMALL} aria-label="מייל שבועי: תזכורת שבועית במייל" aria-haspopup="dialog" onClick={() => setReminder(true)}>🔔 מייל שבועי</Button>}
             </div>
           </div>
           {loggedIn && <ReminderDialog open={reminder} onClose={() => setReminder(false)} />}
