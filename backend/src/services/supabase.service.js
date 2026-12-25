@@ -1,11 +1,10 @@
 // The backend's read access to Supabase (the routes are in controllers/kids.controller.js): the stored children and analyzed reports of the logged-in parent.
 // Uses @supabase/server: verifyAuth checks the parent's login token (Authorization: Bearer ...) against the
 // project's signing keys, and createContextClient reads as that parent, so Row Level Security
-// (supabase/schema.sql) lets the backend see only their rows. No secret key is needed for that.
-// Only the scheduled reminders (reminder.service.js) use asAdmin, which needs SUPABASE_SERVICE_ROLE_KEY.
+// (supabase/schema.sql) lets the backend see only their rows. No secret key is needed.
 // Settings: SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the root .env (see .env.example).
 // Install once: cd backend && npm install
-const { verifyAuth, createContextClient, createAdminClient } = require('@supabase/server/core')
+const { verifyAuth, createContextClient } = require('@supabase/server/core')
 
 const configured = () => !!(process.env.SUPABASE_URL && process.env.SUPABASE_PUBLISHABLE_KEY)
 
@@ -18,12 +17,6 @@ async function login(req) {
 
 // A Supabase client that reads as this parent
 const asParent = (auth) => createContextClient({ auth: { token: auth.token, keyName: auth.keyName } })
-
-// A Supabase client that passes Row Level Security, or null without the service role key. Never use it for a parent's request.
-function asAdmin() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()
-  return process.env.SUPABASE_URL && key ? createAdminClient({ env: { secretKeys: { default: key } } }) : null
-}
 
 // The children of the logged-in parent, each with their latest weekly and monthly report:
 // [{ id, child, platform, fromFile, prefs, history, reports: { week, month } }] (the app's own shape)
@@ -57,4 +50,4 @@ async function listReports(db, { kid, period = 'week', limit = 12 }) {
   return data
 }
 
-module.exports = { login, asParent, asAdmin, listKids, listReports, configured }
+module.exports = { login, asParent, listKids, listReports, configured }
