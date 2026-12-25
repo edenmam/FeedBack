@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { Button, Header, Kicker, Lead, Page, Title } from '../components/ui'
-import ReminderCard from '../components/ReminderCard'
 import { words } from '../lib/report'
 import { ageFrom, birthdayRange, childAge } from '../lib/age'
 
 // Settings for one child, kept on the device with the child (#55):
 // name, birthday (the age is worked out from it) and gender, a daily screen-time limit, and words to follow in the searches.
-// Reminder (#34), language (#24) and sharing (#40) have their own issues.
+// Language (#24) and sharing (#40) have their own issues.
 const field = 'min-h-[48px] w-full rounded-xl border border-line bg-white px-3.5 text-base'
 
 export default function Settings({ kid, otherNames = [], onSave, onBack }) {
@@ -101,8 +100,6 @@ export default function Settings({ kid, otherNames = [], onSave, onBack }) {
             <Button onClick={save} disabled={!!nameError} className="w-full sm:w-auto">שמירה</Button>
             <Button variant="ghost" onClick={onBack} className="w-full sm:w-auto">ביטול</Button>
           </div>
-
-          <ReminderCard />
         </main>
       </Page>
     </>
