@@ -1,10 +1,52 @@
 # FeedBack · Smart Feed Insights
 
-A weekly or monthly report for parents, built from a child's TikTok, Instagram or YouTube data export: what they watched, when, and what is risky.
+A weekly or monthly report for parents, built from a child's TikTok, Instagram or YouTube data export: what they watched, when, who wrote to them, and what is worth a conversation.
+
+Built in a team of three for the **BeSafe · A Safe Web For All** hackathon (QueenB × AppsFlyer).
+
+**Live demo:** https://feedback-6l5r.onrender.com (free hosting: the first visit can take about a minute to wake up)
+
+| Choose the app and download the data | The report: this week against the last |
+|---|---|
+| ![Guide screen](docs/screenshots/guide.jpg) | ![Weekly comparison](docs/screenshots/compare.jpg) |
+
+*Screenshots use the made-up sample child from `sample-data/`.*
+
+## How it works
+
+1. The parent downloads the child's data from the app (TikTok, YouTube or Instagram) and uploads the file.
+2. **In the browser**, parsers turn each app's export into one shared format, and a rule-based analysis builds the report: screen time, night viewing, topics, risky searches, alerts on messages, a safety score, patterns and trends across weeks.
+3. **Only the messages** that need understanding go to the server, with names replaced by labels. The AI reviews them and returns message alerts, which join the report. Without the AI, the report is still complete.
+4. Children, reports and weekly summaries are saved per parent (Supabase), so trends work from any device.
+
+The raw file never leaves the parent's device.
+
+## Features
+
+- Guided download for each app, ZIP or single files
+- Report per week or month: score, risk areas, alerts, topics, search bubbles, daily minutes, viewing hours
+- Alerts for strangers, bullying, distress, risky searches and comments, with "why is this risky" and a conversation starter
+- Trends across weeks (score falling, the same stranger again, a topic repeating), and a weekly tip for the child's age
+- Settings per child (age, daily limit, watch words), help screen with the national child-safety hotline, share and save as PDF
+- Login and saved reports, Hebrew right-to-left UI, works on phones
+
+## Tech
+
+React 19 · Vite · Tailwind CSS 4 · Recharts · fflate (ZIP in the browser) · Node.js backend · Supabase (auth, Postgres) · OpenAI · node:test (100+ tests) · Render
+
+## My part (`@edenmam`)
+
+- The parsers that read real TikTok, YouTube and Instagram exports into one format, and combine several apps for one child
+- The rule-based analysis (`parsers/analyze.js`, `riskWords.js`, `topics.js`): word lists in Hebrew and English, alert rules, the safety score, and what is sent to the AI, so the AI reads a small part of the data
+- Patterns and trends across weeks (`parsers/patterns.js`, `parsers/trends.js`)
+- Help and settings screens, the weekly tip, "why is this risky", share, PDF and the weeks chart
+- Testing on real phones and fixing right-to-left issues
+
+Team: `@edenmam`, `@batiak`, `@GalLiron`.
 
 ## Run the new app (frontend)
 
-The new FeedBack app lives in `frontend/` (React + Vite). It runs on mock data for now.
+The new FeedBack app lives in `frontend/` (React + Vite).
 
 1. Install [Node.js](https://nodejs.org) (version 22.12 or newer; `.nvmrc` has the version we test on). Check with `node -v`.
 2. Get the latest code:
