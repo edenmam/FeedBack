@@ -11,14 +11,14 @@ export function Page({ children, wide = false }) {
 // The logo, as a link wherever the app says where it leads
 function Logo() {
   const home = useContext(HomeContext)
-  const img = <img src="/logo.png" alt="FeedBack" className="h-9 w-auto sm:h-11" />
+  const img = <img src="/logo.png" alt="FeedBack" className="h-9 w-auto max-w-none sm:h-11" />
   if (!home) return img
   const open = (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return // a new tab or window, like any link
     e.preventDefault()
     home.go()
   }
-  return <a href={home.href} aria-label={home.label} onClick={open} className="rounded-md">{img}</a>
+  return <a href={home.href} aria-label={home.label} onClick={open} className="flex-none rounded-md">{img}</a>
 }
 
 export function Header({ children }) {
@@ -27,7 +27,7 @@ export function Header({ children }) {
       <Page wide>
         <div className="flex min-h-[64px] items-center gap-4">
           <Logo />
-          <div className="ms-auto text-start text-sm text-sub sm:text-end" dir="rtl">{children}</div>
+          <div className="ms-auto min-w-0 text-start text-sm text-sub sm:text-end" dir="rtl">{children}</div>
           <AccountBadge />
         </div>
       </Page>

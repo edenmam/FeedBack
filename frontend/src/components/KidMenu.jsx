@@ -3,8 +3,8 @@ import { appNames, words } from '../lib/report'
 import { childAge } from '../lib/age'
 import ConfirmDialog from './ConfirmDialog'
 
-const Avatar = ({ name, size = 'size-9' }) => (
-  <span aria-hidden="true" className={`grid ${size} flex-none place-items-center rounded-full bg-ind-soft text-[15px] font-extrabold text-ind`}>
+const Avatar = ({ name, size = 'size-9', className = '' }) => (
+  <span aria-hidden="true" className={`grid ${size} flex-none place-items-center rounded-full bg-ind-soft text-[15px] font-extrabold text-ind ${className}`}>
     {name.slice(0, 1)}
   </span>
 )
@@ -33,18 +33,19 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onEdit, onRemove }) 
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}
-        className="flex items-center gap-2.5 rounded-full border border-line bg-white py-1 ps-1 pe-3 text-start transition hover:border-ind">
-        <Avatar name={w.name} />
-        <span className="leading-tight">
-          <b className="block text-[15px] text-ink">{w.name}</b>
-          <span className="text-xs text-sub">{kids.length > 1 ? `${kids.length} ילדים · להחלפה` : 'להוספת ילד/ה'}</span>
+        className="flex min-h-[46px] max-w-full items-center gap-2 rounded-full border border-line bg-white py-1 ps-1 pe-3 text-start transition hover:border-ind max-[359px]:ps-3 md:gap-2.5">
+        {/* on a phone: one line with the name only; the smallest phones have no room for the circle either */}
+        <Avatar name={w.name} className="max-[359px]:hidden" />
+        <span className="min-w-0 leading-tight">
+          <b className="block max-w-[180px] truncate text-[15px] text-ink">{w.name}</b>
+          <span className="sr-only text-xs text-sub md:not-sr-only md:whitespace-nowrap">{kids.length > 1 ? `${kids.length} ילדים · להחלפה` : 'להוספת ילד/ה'}</span>
         </span>
         <span aria-hidden="true" className={`text-sub transition ${open ? 'rotate-180' : ''}`}>▾</span>
       </button>
 
       {open && (
         <div role="menu" aria-label="בחירת ילד/ה"
-          className="absolute end-0 top-full z-20 mt-2 w-[260px] rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(17,24,39,.12)]">
+          className="absolute end-0 top-full z-20 mt-2 w-[min(260px,calc(100vw-107px))] rounded-2xl border border-line bg-white p-1.5 shadow-[0_12px_32px_rgba(17,24,39,.12)]">
           {kids.map((k) => {
             const on = k.id === kid.id
             const name = words(k.child).name
@@ -52,10 +53,10 @@ export default function KidMenu({ kid, kids, onPick, onAdd, onEdit, onRemove }) 
             return (
               <div key={k.id} className={`group relative flex items-center rounded-xl ${on ? 'bg-ind-soft' : 'hover:bg-soft'}`}>
                 <button type="button" role="menuitemradio" aria-checked={on} onClick={choose(() => onPick(k.id))}
-                  className="flex flex-1 items-center gap-2.5 px-2.5 py-2 text-start">
+                  className="flex min-w-0 flex-1 items-center gap-2.5 px-2.5 py-2 text-start">
                   <Avatar name={name} />
-                  <span className="flex-1 leading-tight">
-                    <b className="block text-[15px] text-ink">{name}</b>
+                  <span className="min-w-0 flex-1 leading-tight">
+                    <b className="block break-words text-[15px] text-ink">{name}</b>
                     <span className="text-xs text-sub">{line(k)}</span>
                   </span>
                   {on && <span aria-hidden="true" className="font-extrabold text-ind">✓</span>}
